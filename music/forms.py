@@ -1,0 +1,125 @@
+from django import forms
+from django.contrib.auth.forms import UserCreationForm
+from .models import Song, GENRE_CHOICES, Review, Profile
+
+
+GENRE_EN = {
+    "طرب عربي": "Arabic Classics",
+    "روك عربي": "Arabic Rock",
+    "إندي عربي": "Arabic Indie",
+    "بوب": "Pop",
+    "هيب هوب": "Hip-Hop",
+    "روك": "Rock",
+    "إندي بوب": "Indie Pop",
+    "جاز": "Jazz",
+    "كلاسيكي": "Classical",
+    "إلكتروني": "Electronic",
+    "متنوع": "Other",
+}
+
+
+class SongSubmissionForm(forms.ModelForm):
+    def __init__(self, *args, language="ar", **kwargs):
+        super().__init__(*args, **kwargs)
+        if str(language).startswith("en"):
+            self.fields["title"].label = "Song title"
+            self.fields["artist"].label = "Artist"
+            self.fields["year"].label = "Release year"
+            self.fields["genre"].label = "Music genre"
+            self.fields["cover_image"].label = "Song image"
+            self.fields["song_url"].label = "Song link (Spotify, YouTube, etc.)"
+            self.fields["description"].label = "Why do you love this song?"
+            self.fields["genre"].choices = [(value, GENRE_EN.get(value, label)) for value, label in GENRE_CHOICES]
+            self.fields["description"].widget.attrs["placeholder"] = "Share its story, lyrics, or what makes this song special..."
+
+    class Meta:
+        model = Song
+        fields = ["title", "artist", "year", "genre", "cover_image", "song_url", "description"]
+        widgets = {
+            "title": forms.TextInput(attrs={"placeholder": "اسم الأغنية"}),
+            "artist": forms.TextInput(attrs={"placeholder": "اسم الفنان"}),
+            "year": forms.NumberInput(attrs={"min": 1900, "max": 2100, "placeholder": "سنة الإصدار"}),
+            "description": forms.Textarea(attrs={"rows": 6, "placeholder": "احكِ لنا عن الأغنية وليش بتحبها..."}),
+            "cover_image": forms.ClearableFileInput(attrs={"accept": "image/*"}),
+            "song_url": forms.URLInput(attrs={"placeholder": "https://open.spotify.com/track/...", "dir": "ltr"}),
+        }
+
+    def clean_cover_image(self):
+        image = self.cleaned_data.get("cover_image")
+        if image and image.size > 8 * 1024 * 1024:
+            raise forms.ValidationError("حجم الصورة يجب أن يكون أقل من 8 ميغابايت.")
+        return image
+
+
+class ReviewForm(forms.ModelForm):
+    def __init__(self, *args, language="ar", **kwargs):
+        super().__init__(*args, **kwargs)
+        if str(language).startswith("en"):
+            self.fields["rating"].label = "Your rating"
+            self.fields["comment"].label = "Your review"
+
+    class Meta:
+        model = Review
+        fields = ["rating", "comment"]
+        widgets = {
+            "rating": forms.Select(choices=[(i, f"{i} / 5") for i in range(5, 0, -1)]),
+            "comment": forms.Textarea(attrs={"rows": 3, "placeholder": "شو رأيك بالأغنية؟"}),
+        }
+
+
+class RegistrationForm(UserCreationForm):
+    photo = forms.ImageField(required=False, label="الصورة الشخصية", widget=forms.ClearableFileInput(attrs={"accept": "image/*"}))
+
+    def __init__(self, *args, language="ar", **kwargs):
+        super().__init__(*args, **kwargs)
+        if str(language).startswith("en"):
+            self.fields["photo"].label = "Profile photo (optional)"
+
+    def clean_photo(self):
+        photo = self.cleaned_data.get("photo")
+        if photo and photo.size > 8 * 1024 * 1024:
+            raise forms.ValidationError("حجم الصورة يجب أن يكون أقل من 8 ميغابايت.")
+        return photo
+
+
+class ProfilePhotoForm(forms.ModelForm):
+    def __init__(self, *args, language="ar", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["bio"].widget.attrs.update({"rows": 4, "placeholder": "اكتب نبذة قصيرة عنك..."})
+        for field in ("instagram_url", "tiktok_url", "youtube_url", "x_url", "website_url"):
+            self.fields[field].widget.attrs["dir"] = "ltr"
+            self.fields[field].widget.attrs["placeholder"] = "https://..."
+        if str(language).startswith("en"):
+            self.fields["photo"].label = "Profile photo"
+            self.fields["photo"].widget.clear_checkbox_label = "Remove photo"
+            self.fields["bio"].label = "About me"
+            self.fields["bio"].widget.attrs["placeholder"] = "Write a short introduction..."
+            self.fields["website_url"].label = "Website"
+        else:
+            self.fields["photo"].widget.clear_checkbox_label = "حذف الصورة"
+
+    class Meta:
+        model = Profile
+        fields = ["photo", "bio", "instagram_url", "tiktok_url", "youtube_url", "x_url", "website_url"]
+        widgets = {
+            "photo": forms.ClearableFileInput(attrs={"accept": "image/*"}),
+            "bio": forms.Textarea(attrs={"rows": 4}),
+            "instagram_url": forms.URLInput(),
+            "tiktok_url": forms.URLInput(),
+            "youtube_url": forms.URLInput(),
+            "x_url": forms.URLInput(),
+            "website_url": forms.URLInput(),
+        }
+
+    def clean_photo(self):
+        photo = self.cleaned_data.get("photo")
+        if photo and photo.size > 8 * 1024 * 1024:
+            raise forms.ValidationError("حجم الصورة يجب أن يكون أقل من 8 ميغابايت.")
+        return photo
+
+    def save(self, commit=True):
+        old_photo = self.instance.photo
+        profile = super().save(commit=commit)
+        if commit and old_photo and (not profile.photo or old_photo.name != profile.photo.name):
+            old_photo.delete(save=False)
+        return profile

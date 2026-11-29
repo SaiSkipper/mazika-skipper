@@ -1,0 +1,96 @@
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.utils import timezone
+
+
+class Profile(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
+    photo = models.ImageField("الصورة الشخصية", upload_to="profile_photos/%Y/%m/", blank=True)
+    bio = models.TextField("نبذة عني", max_length=500, blank=True)
+    instagram_url = models.URLField("Instagram", blank=True)
+    tiktok_url = models.URLField("TikTok", blank=True)
+    youtube_url = models.URLField("YouTube", blank=True)
+    x_url = models.URLField("X", blank=True)
+    website_url = models.URLField("موقع إلكتروني", blank=True)
+
+    class Meta:
+        verbose_name = "ملف شخصي"
+        verbose_name_plural = "الملفات الشخصية"
+
+    def __str__(self):
+        return f"صورة {self.user.username}"
+
+
+GENRE_CHOICES = [
+    ("طرب عربي", "طرب عربي"),
+    ("روك عربي", "روك عربي"),
+    ("إندي عربي", "إندي عربي"),
+    ("بوب", "بوب"),
+    ("هيب هوب", "هيب هوب"),
+    ("روك", "روك"),
+    ("إندي بوب", "إندي بوب"),
+    ("جاز", "جاز"),
+    ("كلاسيكي", "كلاسيكي"),
+    ("إلكتروني", "إلكتروني"),
+    ("متنوع", "متنوع"),
+]
+
+
+class Song(models.Model):
+    title = models.CharField("اسم الأغنية", max_length=120)
+    artist = models.CharField("الفنان", max_length=120)
+    year = models.PositiveSmallIntegerField("سنة الإصدار", null=True, blank=True)
+    genre = models.CharField("النوع الموسيقي", max_length=60, choices=GENRE_CHOICES, default="متنوع")
+    cover_url = models.URLField("رابط صورة الأغنية", blank=True)
+    cover_image = models.ImageField("صورة الأغنية", upload_to="song_covers/%Y/%m/", blank=True)
+    song_url = models.URLField("رابط الاستماع للأغنية", blank=True)
+    description = models.TextField("نبذة", blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="song_submissions", verbose_name="مقدم الطلب")
+    status = models.CharField("حالة الطلب", max_length=12, choices=[("pending", "بانتظار الموافقة"), ("approved", "مقبول"), ("rejected", "مرفوض")], default="pending")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_songs", verbose_name="راجع الطلب")
+    reviewed_at = models.DateTimeField("تاريخ المراجعة", null=True, blank=True)
+    featured = models.BooleanField("مميز", default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-featured", "-created_at", "title"]
+        verbose_name = "أغنية"
+        verbose_name_plural = "الأغاني"
+
+    def __str__(self):
+        return f"{self.title} — {self.artist}"
+
+    def approve(self, reviewer):
+        self.status = "approved"
+        self.reviewed_by = reviewer
+        self.reviewed_at = timezone.now()
+        self.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+
+    def reject(self, reviewer):
+        self.status = "rejected"
+        self.reviewed_by = reviewer
+        self.reviewed_at = timezone.now()
+        self.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+
+    @property
+    def average_rating(self):
+        result = self.reviews.aggregate(value=models.Avg("rating"))["value"]
+        return round(result, 1) if result else None
+
+
+class Review(models.Model):
+    song = models.ForeignKey(Song, on_delete=models.CASCADE, related_name="reviews", verbose_name="الأغنية")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="music_reviews")
+    rating = models.PositiveSmallIntegerField("التقييم", validators=[MinValueValidator(1), MaxValueValidator(5)])
+    comment = models.TextField("رأيك", max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["song", "user"], name="one_review_per_user_song")]
+        verbose_name = "مراجعة"
+        verbose_name_plural = "المراجعات"
+
+    def __str__(self):
+        return f"{self.user} — {self.song} ({self.rating}/5)"
