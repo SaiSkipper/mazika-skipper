@@ -33,23 +33,67 @@
   <div class="review-layout">
     <section class="reviews" aria-labelledby="reviews-title">
       <h2 id="reviews-title">{% if is_ar %}آراء المستمعين{% else %}What listeners think{% endif %}{% if reviews %} <span>{{ reviews|length }}</span>{% endif %}</h2>
+      {% if user.is_authenticated %}
+      <form class="comment-form" method="post" action="{% url 'add_comment' song.pk %}">{% csrf_token %}
+        <textarea name="comment" rows="2" maxlength="500" required dir="auto" aria-label="{% if is_ar %}تعليقك على الأغنية{% else %}Your comment on the song{% endif %}" placeholder="{% if is_ar %}اكتب تعليق على الأغنية...{% else %}Write a comment on the song...{% endif %}"></textarea>
+        <button class="button button-dark" type="submit">{% if is_ar %}انشر التعليق{% else %}Post comment{% endif %}</button>
+      </form>
+      {% endif %}
       {% for review in reviews %}
-      <article class="review-card{% if review == own_review %} is-own{% endif %}">
+      <article class="review-card{% if review == own_review %} is-own{% endif %}{% if review.is_comment %} is-comment{% endif %}" id="review-{{ review.pk }}">
         <div class="review-top">
           <a class="reviewer-profile" href="{% url 'public_profile' review.user.username %}">{% if review.user.profile.photo %}<img class="avatar" src="{{ review.user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-placeholder" aria-hidden="true">{{ review.user.username|first|upper }}</span>{% endif %}<strong>{{ review.user.username }}</strong></a>
-          <span class="stars" aria-label="{{ review.rating }} / 5">{% for _ in '12345' %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
+          {% if review.rating %}<span class="stars" aria-label="{{ review.rating }} / 5">{% for _ in '12345' %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
+          {% else %}<time datetime="{{ review.created_at|date:'c' }}">{{ review.created_at|ago:LANGUAGE_CODE }}</time>{% endif %}
         </div>
-        {% if review.comment %}<p dir="auto">{{ review.comment }}</p>{% endif %}
+        {% if review.comment %}<p dir="auto">{{ review.comment|with_mentions:known_names }}</p>{% endif %}
+        {% if review.is_comment and review.user == user or review.is_comment and perms.music.delete_review %}
+        <form class="reply-delete" method="post" action="{% url 'delete_comment' review.pk %}">{% csrf_token %}<button type="submit">{% if is_ar %}احذف التعليق{% else %}Delete comment{% endif %}</button></form>
+        {% endif %}
+        {% with replies=review.replies.all %}
+        {% if replies or user.is_authenticated %}
+        <div class="replies" data-thread>
+          {% for reply in replies %}
+          <div class="reply{% if forloop.counter > 3 %} is-extra{% endif %}" id="reply-{{ reply.pk }}">
+            <div class="reply-top">
+              <a class="reviewer-profile" href="{% url 'public_profile' reply.user.username %}">{% if reply.user.profile.photo %}<img class="avatar avatar-small" src="{{ reply.user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-small avatar-placeholder" aria-hidden="true">{{ reply.user.username|first|upper }}</span>{% endif %}<strong>{{ reply.user.username }}</strong></a>
+              <time datetime="{{ reply.created_at|date:'c' }}">{{ reply.created_at|ago:LANGUAGE_CODE }}</time>
+            </div>
+            <p dir="auto">{{ reply.text|with_mentions:known_names }}</p>
+            <div class="reply-actions">
+              {% if user.is_authenticated %}<button class="reply-to" type="button" data-mention="{{ reply.user.username }}" hidden>{% if is_ar %}ردّ{% else %}Reply{% endif %}</button>{% endif %}
+              {% if reply.user == user or perms.music.delete_reviewreply %}
+              <form class="reply-delete" method="post" action="{% url 'delete_reply' reply.pk %}">{% csrf_token %}<button type="submit">{% if is_ar %}احذف الرد{% else %}Delete reply{% endif %}</button></form>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+          {% if replies|length > 3 %}{% with more=replies|length|add:"-3" %}
+          <button class="replies-more" type="button" hidden>{% if is_ar %}{% if more == 1 %}اعرض ردّ كمان{% elif more == 2 %}اعرض ردّين كمان{% elif more <= 10 %}اعرض {{ more }} ردود كمان{% else %}اعرض {{ more }} ردّ كمان{% endif %}{% else %}Show {{ more }} more repl{{ more|pluralize:"y,ies" }}{% endif %}</button>
+          {% endwith %}{% endif %}
+          {% if user.is_authenticated %}
+          <details class="reply-box" data-reply-box>
+            <summary>{% if review.user == user %}{% if is_ar %}أضف ردًا{% else %}Add a reply{% endif %}{% elif is_ar %}ردّ على {{ review.user.username }}{% else %}Reply to {{ review.user.username }}{% endif %}</summary>
+            <form method="post" action="{% url 'add_reply' review.pk %}">{% csrf_token %}
+              <p class="reply-hint">{% if is_ar %}اكتب @ واسم الشخص عشان تمنشنه.{% else %}Type @ and a name to mention someone.{% endif %}</p>
+              <textarea name="text" rows="2" maxlength="500" required dir="auto" aria-label="{% if is_ar %}ردّك على {{ review.user.username }}{% else %}Your reply to {{ review.user.username }}{% endif %}" placeholder="{% if is_ar %}اكتب ردّك...{% else %}Write a reply...{% endif %}"></textarea>
+              <button class="button button-dark" type="submit">{% if is_ar %}انشر الرد{% else %}Post reply{% endif %}</button>
+            </form>
+          </details>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% endwith %}
       </article>
       {% empty %}
-      <p class="empty-reviews">{% if is_ar %}ما في تقييمات لسا. كون أول واحد بيقيّمها.{% else %}No reviews yet. Be the first to rate it.{% endif %}</p>
+      <p class="empty-reviews">{% if is_ar %}ما في آراء لسا. كون أول واحد بيقيّمها أو بيعلّق عليها.{% else %}No ratings or comments yet. Be the first.{% endif %}</p>
       {% endfor %}
     </section>
 
     <aside class="review-form">
       {% if own_review %}
       <h3>{% if is_ar %}تقييمك{% else %}Your rating{% endif %}</h3>
-      <p>{% if is_ar %}قيّمتها قبل. بتقدر تغيّر تقييمك أو رأيك هون.{% else %}You rated this song. Change your rating or review here.{% endif %}</p>
+      <p>{% if is_ar %}قيّمتها قبل. بتقدر تغيّر تقييمك هون، وتكتب تعليقات قد ما بدك تحت «آراء المستمعين».{% else %}You rated this song. Change your rating here, and post as many comments as you like under “What listeners think”.{% endif %}</p>
       {% else %}
       <h3>{% if is_ar %}سمعت الأغنية؟{% else %}Heard this song?{% endif %}</h3>
       <p>{% if is_ar %}قيّمها واكتب رأيك، وساعد غيرك يكتشفها.{% else %}Rate it and help others discover it.{% endif %}</p>
@@ -57,7 +101,7 @@
       {% if user.is_authenticated %}
       <form method="post" action="{% url 'add_review' song.pk %}">{% csrf_token %}{{ form.as_p }}<button class="button button-dark full-button" type="submit">{% if own_review %}{% if is_ar %}حدّث تقييمي{% else %}Update my rating{% endif %}{% elif is_ar %}احفظ تقييمي{% else %}Save my rating{% endif %}</button></form>
       {% else %}
-      <a class="button button-dark full-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% if is_ar %}سجّل دخولك لتقيّم{% else %}Log in to rate{% endif %}</a>
+      <a class="button button-dark full-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% if is_ar %}سجّل دخولك لتقيّم وتردّ{% else %}Log in to rate and reply{% endif %}</a>
       {% endif %}
     </aside>
   </div>
@@ -68,6 +112,35 @@
 (function () {
   var more = "{% if is_ar %}اقرأ المزيد{% else %}Read more{% endif %}";
   var less = "{% if is_ar %}عرض أقل{% else %}Show less{% endif %}";
+  // Threads longer than three replies start folded, with a button for the rest.
+  document.querySelectorAll("[data-thread]").forEach(function (thread) {
+    var more = thread.querySelector(".replies-more");
+    if (more) {
+      var target = location.hash && thread.querySelector(location.hash);
+      if (!(target && target.classList.contains("is-extra"))) {
+        thread.classList.add("is-collapsed");
+        more.hidden = false;
+      }
+      more.addEventListener("click", function () {
+        thread.classList.remove("is-collapsed");
+        more.remove();
+      });
+    }
+    // "Reply" on a reply opens the thread's box with @name already written.
+    var box = thread.querySelector("[data-reply-box]");
+    thread.querySelectorAll("[data-mention]").forEach(function (button) {
+      if (!box) return;
+      button.hidden = false;
+      button.addEventListener("click", function () {
+        var field = box.querySelector("textarea"), mention = "@" + button.dataset.mention + " ";
+        box.open = true;
+        if (field.value.indexOf(mention) === -1) field.value = mention + field.value;
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+      });
+    });
+  });
+
   document.querySelectorAll("[data-expandable-description]").forEach(function (box) {
     var text = box.querySelector("blockquote"), button = box.querySelector("button");
     box.classList.add("is-collapsed");

@@ -14,7 +14,7 @@
     <span class="request-cover">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="">{% else %}<span class="request-initial" aria-hidden="true">{{ song.title|first }}</span>{% endif %}</span>
     <div class="request-body">
       <h3><a href="{% url 'admin:music_song_change' song.pk %}" dir="auto">{{ song.title }}</a></h3>
-      <p class="request-meta"><bdi>{{ song.artist }}</bdi>{% if song.year %}{% if is_ar %}، {% else %}, {% endif %}{{ song.year }}{% endif %}. {{ song.genre|genre_name:LANGUAGE_CODE }}.{% if song.submitted_by %} {% if is_ar %}أرسلها{% else %}Sent by{% endif %} {{ song.submitted_by.username }}{% endif %} {% if is_ar %}قبل{% endif %} {{ song.created_at|timesince }}{% if not is_ar %} ago{% endif %}.</p>
+      <p class="request-meta"><bdi>{{ song.artist }}</bdi>{% if song.year %}{% if is_ar %}، {% else %}, {% endif %}{{ song.year }}{% endif %}. {{ song.genre|genre_name:LANGUAGE_CODE }}.{% if song.submitted_by %} {% if is_ar %}أرسلها{% else %}Sent by{% endif %} {{ song.submitted_by.username }}{% endif %} {{ song.created_at|ago:LANGUAGE_CODE }}.</p>
       {% if song.description %}<p class="request-story" dir="auto">{{ song.description|truncatewords:45 }}</p>{% endif %}
       {% if song.song_url %}<a class="request-listen" href="{{ song.song_url }}" target="_blank" rel="noopener noreferrer">{% if is_ar %}اسمع الأغنية{% else %}Listen to the song{% endif %}</a>{% endif %}
     </div>

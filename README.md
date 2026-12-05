@@ -6,9 +6,9 @@ A bilingual (Arabic / English) Django site where listeners share songs they love
 
 ## Features
 
-- **Song submissions with moderation**: members submit a song with its artist, year, genre, cover image and story. It stays private until a moderator approves it in the Django admin. Members can follow the status of their requests on their profile.
+- **Song submissions with moderation**: members submit a song with its artist, year, genre, cover image and story. It stays private until a moderator publishes it from the admin dashboard's review queue. Members can follow the status of their requests on their profile.
 - **Browse, search and filter**: genre tabs with song counts, search by title, artist or genre, and paged results.
-- **Ratings and reviews**: one rating per listener per song (1 to 5 with an optional comment), which they can update later. Each song shows its average rating.
+- **Ratings, reviews and replies**: one rating per listener per song (1 to 5 with an optional comment), which they can update later, and listeners can reply to each other's ratings. Each song shows its average rating, and the home page charts the best-rated songs, with moderator picks first.
 - **Profiles**: photo, bio and social links, the songs a member shared, and their recent ratings.
 - **Arabic and English**: a full right-to-left and left-to-right layout, switchable from any page, with mixed-direction text handled correctly.
 - **Accessible, responsive design**: keyboard focus styles, a skip link, reduced-motion support, and layouts from phone to desktop.
@@ -41,7 +41,7 @@ python manage.py runserver
 
 Then open http://127.0.0.1:8000. Approve submitted songs from http://127.0.0.1:8000/admin.
 
-`seed_demo` adds 14 songs, ratings and three listeners (`lina`, `omar`, `sara`, password `listen-to-the-story`), plus one song waiting for review so you can try approving it in the admin. It only runs with `DJANGO_DEBUG=1` and adds only what is missing.
+`seed_demo` adds 14 songs, ratings, replies and three listeners (`lina`, `omar`, `sara`, password `listen-to-the-story`), plus one song waiting for review so you can try approving it in the admin. It only runs with `DJANGO_DEBUG=1` and adds only what is missing.
 
 Run the tests with `python manage.py test music`. Set `DJANGO_SECRET_KEY` to any value, or `DJANGO_DEBUG=1`.
 

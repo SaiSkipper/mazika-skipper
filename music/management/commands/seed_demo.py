@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from music.models import Profile, Review, Song
+from music.models import Profile, Review, ReviewReply, Song
 
 DEMO_PASSWORD = "listen-to-the-story"
 
@@ -67,6 +67,21 @@ RATINGS = [
     ("Blinding Lights", "sara", 4, "ما بتنمل."),
 ]
 
+# Comments without stars: (song title, listener, comment)
+COMMENTS = [
+    ("Take Five", "omar", "Tip: listen for the drum solo in the middle, Joe Morello plays it in 5/4 the whole way."),
+    ("Take Five", "omar", "Also try the live version from 1963."),
+    ("عالبال", "lina", "مين كان بحفلة 2013؟"),
+]
+
+# (song title, whose rating, who replies, reply)
+REPLIES = [
+    ("Yellow", "sara", "lina", "بس ليش 3؟ الكورس لحاله بيستاهل أكثر."),
+    ("Yellow", "sara", "sara", "حلوة، بس بحب Clocks أكثر."),
+    ("Bohemian Rhapsody", "omar", "sara", "متفقين! خصوصًا الجزء الأخير."),
+    ("نسم علينا الهوى", "omar", "lina", "جرّب تسمع ترجمتها، رح تحبها أكثر."),
+]
+
 FEATURED = "عالبال"
 # Waits for a moderator, to try the review flow in the admin.
 PENDING = ("Ya Rayah", "Rachid Taha", "روك", "omar")
@@ -109,9 +124,17 @@ class Command(BaseCommand):
 
         rated = 0
         for title, username, rating, comment in RATINGS:
-            _, created = Review.objects.get_or_create(song=songs[title], user=users[username],
+            _, created = Review.objects.get_or_create(song=songs[title], user=users[username], rating__isnull=False,
                                                       defaults={"rating": rating, "comment": comment})
             rated += int(created)
+
+        for title, username, text in COMMENTS:
+            Review.objects.get_or_create(song=songs[title], user=users[username], rating=None, comment=text)
+
+        for title, rater, replier, text in REPLIES:
+            review = Review.objects.filter(song=songs[title], user=users[rater], rating__isnull=False).first()
+            if review:
+                ReviewReply.objects.get_or_create(review=review, user=users[replier], text=text)
 
         self.stdout.write(self.style.SUCCESS(
             f"Added {added} songs and {rated} ratings. "

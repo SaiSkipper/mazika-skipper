@@ -9,4 +9,8 @@ urlpatterns = [
     path("users/<str:username>/", views.public_profile, name="public_profile"),
     path("songs/submit/", views.submit_song, name="submit_song"),
     path("song/<int:pk>/review/", views.add_review, name="add_review"),
+    path("song/<int:pk>/comment/", views.add_comment, name="add_comment"),
+    path("comments/<int:pk>/delete/", views.delete_comment, name="delete_comment"),
+    path("reviews/<int:pk>/reply/", views.add_reply, name="add_reply"),
+    path("replies/<int:pk>/delete/", views.delete_reply, name="delete_reply"),
 ]
