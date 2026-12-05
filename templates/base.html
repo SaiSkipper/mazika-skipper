@@ -1,19 +1,41 @@
-{% load static %}
-<!doctype html>
-<html lang="{{ LANGUAGE_CODE|default:'ar'|slice:':2' }}" dir="{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}rtl{% else %}ltr{% endif %}">
+{% load static %}<!doctype html>
+<html lang="{% if is_ar %}ar{% else %}en{% endif %}" dir="{% if is_ar %}rtl{% else %}ltr{% endif %}">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f6f2"><title>{% block title %}{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}مازيكا سكيبر — اكتشف أغنيتك القادمة{% else %}Mazika Skipper — Find your next song{% endif %}{% endblock %}</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181b36">
+  <title>{% block title %}{% if is_ar %}مازيكا سكيبر — اكتشف أغنيتك القادمة{% else %}Mazika Skipper — Find your next song{% endif %}{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'music/style.css' %}?v=8">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'music/style.css' %}?v=11">
 </head>
 <body>
-<header class="topbar"><a class="brand" href="{% url 'home' %}">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}<span class="brand-dot">.</span></a>
-  <nav><a href="{% url 'home' %}">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}اكتشف{% else %}Discover{% endif %}</a><a href="#about">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}عن مازيكا سكيبر{% else %}About{% endif %}</a></nav>
-  <div class="account"><form class="language-switch" action="{% url 'set_language' %}" method="post">{% csrf_token %}<input name="next" type="hidden" value="{{ request.get_full_path }}"><input name="language" type="hidden" value="{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}en{% else %}ar{% endif %}"><button type="submit" aria-label="Switch language">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}EN{% else %}عربي{% endif %}</button></form>{% if user.is_authenticated %}<a class="button button-accent" href="{% url 'submit_song' %}">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}+ أضف أغنية{% else %}+ Submit a song{% endif %}</a><a class="account-profile" href="{% url 'public_profile' user.username %}">{% if user.profile.photo %}<img class="avatar avatar-small" src="{{ user.profile.photo.url }}" alt="{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}صورة {{ user.username }}{% else %}{{ user.username }} profile photo{% endif %}">{% else %}<span class="avatar avatar-small avatar-placeholder">{{ user.username|first|upper }}</span>{% endif %}<span class="hello">{{ user.username }}</span></a><a class="profile-edit-link" href="{% url 'profile_photo' %}">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}تعديل الملف{% else %}Edit profile{% endif %}</a><form class="logout-form" action="{% url 'logout' %}" method="post">{% csrf_token %}<button class="button button-quiet" type="submit">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}خروج{% else %}Log out{% endif %}</button></form>{% else %}<a class="button button-quiet" href="{% url 'login' %}">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}دخول{% else %}Log in{% endif %}</a><a class="button button-dark" href="{% url 'register' %}">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}أنشئ حساب{% else %}Sign up{% endif %}</a>{% endif %}</div>
+<a class="skip-link" href="#main">{% if is_ar %}تخطَّ إلى المحتوى{% else %}Skip to content{% endif %}</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="{% url 'home' %}"><span class="on-air" aria-hidden="true"></span>{% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}</a>
+    <nav class="account" aria-label="{% if is_ar %}الحساب{% else %}Account{% endif %}">
+      <form class="language-switch" action="{% url 'set_language' %}" method="post">{% csrf_token %}<input name="next" type="hidden" value="{{ request.get_full_path }}"><input name="language" type="hidden" value="{% if is_ar %}en{% else %}ar{% endif %}"><button type="submit" lang="{% if is_ar %}en{% else %}ar{% endif %}" aria-label="{% if is_ar %}English{% else %}العربية{% endif %}">{% if is_ar %}EN{% else %}عربي{% endif %}</button></form>
+      {% if user.is_authenticated %}
+        <a class="account-profile" href="{% url 'public_profile' user.username %}" title="{% if is_ar %}ملفك الشخصي{% else %}Your profile{% endif %}">{% if user.profile.photo %}<img class="avatar avatar-small" src="{{ user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-small avatar-placeholder" aria-hidden="true">{{ user.username|first|upper }}</span>{% endif %}<span class="hello">{{ user.username }}</span></a>
+        <a class="nav-link" href="{% url 'profile_photo' %}">{% if is_ar %}تعديل الملف{% else %}Edit profile{% endif %}</a>
+        <form class="logout-form" action="{% url 'logout' %}" method="post">{% csrf_token %}<button class="nav-link" type="submit">{% if is_ar %}خروج{% else %}Log out{% endif %}</button></form>
+        <a class="button button-accent" href="{% url 'submit_song' %}">{% if is_ar %}أضف أغنية{% else %}Submit a song{% endif %}</a>
+      {% else %}
+        <a class="nav-link" href="{% url 'login' %}">{% if is_ar %}دخول{% else %}Log in{% endif %}</a>
+        <a class="button button-accent" href="{% url 'register' %}">{% if is_ar %}أنشئ حساب{% else %}Sign up{% endif %}</a>
+      {% endif %}
+    </nav>
+  </div>
 </header>
-{% if messages %}<div class="messages">{% for message in messages %}<div class="message">{{ message }}</div>{% endfor %}</div>{% endif %}
-<main>{% block content %}{% endblock %}</main>
-<footer id="about"><span class="brand small-brand">Mazika Skipper<span class="brand-dot">.</span></span><span>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}مساحتك الصغيرة لاكتشاف أغنيتك القادمة.{% else %}Your little space to discover your next song.{% endif %}</span><span>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}صُنع بحب وموسيقى ♫{% else %}Made with love and music ♫{% endif %}</span></footer>
-</body></html>
+{% if messages %}<div class="messages" role="status">{% for message in messages %}<p class="message">{{ message }}</p>{% endfor %}</div>{% endif %}
+<main id="main">{% block content %}{% endblock %}</main>
+<footer class="site-footer" id="about">
+  <div class="footer-inner">
+    <span class="brand"><span class="on-air" aria-hidden="true"></span>{% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}</span>
+    <p>{% if is_ar %}أغانٍ يشاركها المستمعون مع حكاياتهم، وكل مشاركة يراجعها مشرف قبل النشر.{% else %}Songs shared by listeners with their stories. A moderator reviews every one before it goes live.{% endif %}</p>
+  </div>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>
