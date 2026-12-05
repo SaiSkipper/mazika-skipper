@@ -1,0 +1,33 @@
+{% extends "admin/index.html" %}
+{% load music_admin music_extras %}
+
+{% block content %}
+<div id="content-main">
+{% if perms.music.change_song %}{% review_queue as queue %}
+<section class="review-queue" aria-labelledby="queue-title">
+  <div class="queue-head">
+    <h2 id="queue-title">{% if is_ar %}بانتظار المراجعة{% else %}Waiting for review{% endif %}{% if queue.count %} <span class="queue-count">{{ queue.count }}</span>{% endif %}</h2>
+    {% if queue.count > queue.songs|length %}<a href="{% url 'admin:music_song_changelist' %}?status__exact=pending">{% if is_ar %}اعرض كل الطلبات{% else %}See all requests{% endif %}</a>{% endif %}
+  </div>
+  {% for song in queue.songs %}
+  <article class="request">
+    <span class="request-cover">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="">{% else %}<span class="request-initial" aria-hidden="true">{{ song.title|first }}</span>{% endif %}</span>
+    <div class="request-body">
+      <h3><a href="{% url 'admin:music_song_change' song.pk %}" dir="auto">{{ song.title }}</a></h3>
+      <p class="request-meta"><bdi>{{ song.artist }}</bdi>{% if song.year %}{% if is_ar %}، {% else %}, {% endif %}{{ song.year }}{% endif %}. {{ song.genre|genre_name:LANGUAGE_CODE }}.{% if song.submitted_by %} {% if is_ar %}أرسلها{% else %}Sent by{% endif %} {{ song.submitted_by.username }}{% endif %} {% if is_ar %}قبل{% endif %} {{ song.created_at|timesince }}{% if not is_ar %} ago{% endif %}.</p>
+      {% if song.description %}<p class="request-story" dir="auto">{{ song.description|truncatewords:45 }}</p>{% endif %}
+      {% if song.song_url %}<a class="request-listen" href="{{ song.song_url }}" target="_blank" rel="noopener noreferrer">{% if is_ar %}اسمع الأغنية{% else %}Listen to the song{% endif %}</a>{% endif %}
+    </div>
+    <div class="request-actions">
+      <form method="post" action="{% url 'admin:music_song_review' song.pk 'approve' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="review-button is-publish" type="submit">{% if is_ar %}انشرها{% else %}Publish{% endif %}</button></form>
+      <form method="post" action="{% url 'admin:music_song_review' song.pk 'reject' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="review-button" type="submit">{% if is_ar %}ارفضها{% else %}Reject{% endif %}</button></form>
+    </div>
+  </article>
+  {% empty %}
+  <p class="queue-empty">{% if is_ar %}ما في طلبات جديدة. كل الأغاني اللي وصلت اتراجعت.{% else %}No new requests. Every song sent in has been reviewed.{% endif %}</p>
+  {% endfor %}
+</section>
+{% endif %}
+{% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+</div>
+{% endblock %}

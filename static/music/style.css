@@ -133,24 +133,35 @@ p { margin: 0; }
 }
 .search button:hover { background: var(--amber-hover); }
 
-.on-air-card {
-  display: flex; flex-direction: column; text-decoration: none; color: inherit;
-  background: var(--night-2); border: 1px solid var(--night-line); border-radius: 20px; padding: 18px;
-  max-width: 400px; justify-self: end; width: 100%;
+/* The chart: the best-rated songs, like a radio station's weekly top five.
+   Songs a moderator pinned come first, marked by the on-air lamp instead of a rank. */
+.chart {
+  justify-self: end; width: 100%; max-width: 420px;
+  background: var(--night-2); border: 1px solid var(--night-line); border-radius: 20px; padding: 22px 22px 10px;
 }
-.on-air-card:hover { border-color: rgba(255, 178, 30, .55); }
-.on-air-label { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--amber); margin-bottom: 14px; }
-.on-air-label .on-air { animation: on-air 2.4s ease-in-out infinite; }
-@keyframes on-air { 50% { opacity: .35; box-shadow: none; } }
-.on-air-cover { display: block; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--night); }
-.on-air-cover img { width: 100%; height: 100%; object-fit: cover; }
-.on-air-title { font: 700 24px/1.3 var(--display); margin-top: 16px; color: #fff; }
-.on-air-artist { color: var(--on-night-muted); font-size: 15px; }
-.on-air-story {
-  margin-top: 12px; font-size: 15px; line-height: 1.8; color: #d4d5ea;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+.chart h2 { font: 700 20px/1.3 var(--display); color: #fff; margin-bottom: 6px; }
+.chart-list { list-style: none; margin: 0; padding: 0; }
+.chart-list li + li { border-top: 1px solid var(--night-line); }
+.chart-row {
+  display: grid; grid-template-columns: 28px 48px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  padding: 12px 0; color: var(--on-night); text-decoration: none;
 }
-.on-air-by { margin-top: 12px; font-size: 14px; color: var(--on-night-muted); }
+.chart-row:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.chart-rank { font: 700 22px/1 var(--display); color: var(--on-night-muted); text-align: center; }
+.chart-rank.is-top { color: var(--amber); }
+.chart-rank .on-air { display: inline-block; }
+.chart-cover {
+  width: 48px; height: 48px; border-radius: 8px; overflow: hidden; background: var(--night);
+  display: grid; place-items: center; font: 700 20px/1 var(--display); color: var(--amber);
+}
+.chart-cover img { width: 100%; height: 100%; object-fit: cover; }
+.chart-text { display: flex; flex-direction: column; min-width: 0; }
+.chart-text b { font-weight: 600; font-size: 16px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-text span { font-size: 14px; color: var(--on-night-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-text em { font-style: normal; font-size: 13px; color: var(--amber); margin-top: 2px; }
+.chart-score { display: flex; flex-direction: column; align-items: end; text-align: end; }
+.chart-score b { color: var(--amber); font-size: 15px; white-space: nowrap; }
+.chart-score small { font-size: 12px; color: var(--on-night-muted); white-space: nowrap; }
 
 /* Genre filter: one row of tabs under the hero; the chosen genre is lit amber. */
 .genres {
@@ -199,7 +210,7 @@ p { margin: 0; }
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
 }
 .cover-type i { font: 500 14px/1.4 var(--body); font-style: normal; opacity: .8; }
-.detail-cover .cover-type b, .on-air-cover .cover-type b { font-size: clamp(28px, 4vw, 44px); }
+.detail-cover .cover-type b { font-size: clamp(28px, 4vw, 44px); }
 .tone-night { --tone: #232748; }
 .tone-plum { --tone: #4a2a4f; }
 .tone-teal { --tone: #1d4a52; }
@@ -376,7 +387,7 @@ span.public-profile-photo { display: grid; place-items: center; background: var(
 /* ---------- Small screens ---------- */
 @media (max-width: 900px) {
   .hero-inner, .detail-hero, .review-layout, .profile-activity { grid-template-columns: minmax(0, 1fr); }
-  .on-air-card { justify-self: start; }
+  .chart { justify-self: stretch; max-width: none; }
   .review-form { position: static; }
   .detail-cover { max-width: 420px; }
 }

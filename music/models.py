@@ -6,6 +6,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from .text import bilingual
+
 
 def _random_upload_path(folder, filename):
     """Store uploads under a random name.
@@ -87,7 +89,11 @@ class Song(models.Model):
     status = models.CharField("حالة الطلب", max_length=12, choices=[("pending", "بانتظار الموافقة"), ("approved", "مقبول"), ("rejected", "مرفوض")], default="pending")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_songs", verbose_name="راجع الطلب")
     reviewed_at = models.DateTimeField("تاريخ المراجعة", null=True, blank=True)
-    featured = models.BooleanField("مميز", default=False)
+    featured = models.BooleanField(
+        bilingual("مثبّتة بالقائمة", "Pinned to the chart"), default=False,
+        help_text=bilingual("بتظهر بأول قائمة الأعلى تقييمًا بالصفحة الرئيسية.",
+                            "Shown first in the home page chart of top-rated songs."),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

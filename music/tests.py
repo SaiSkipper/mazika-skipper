@@ -5,6 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
@@ -161,7 +162,6 @@ class PageRenderTests(TestCase):
     def test_genre_tabs_list_only_published_genres(self):
         response = self.client.get(reverse("home") + "?genre=بوب")
         self.assertEqual([g["genre"] for g in response.context["all_genres"]], ["بوب"])
-        self.assertEqual(response.context["featured"], self.song)
 
 
 @override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
@@ -258,3 +258,97 @@ class SeedDemoTests(TestCase):
         with self.assertRaises(CommandError):
             call_command("seed_demo", stdout=io.StringIO())
         self.assertFalse(Song.objects.exists())
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class AdminReviewTests(TestCase):
+    def setUp(self):
+        users = get_user_model().objects
+        self.moderator = users.create_superuser("mod", password="correct-horse-battery")
+        self.song = Song.objects.create(title="Waiting song", artist="A", status="pending")
+        self.client.force_login(self.moderator)
+        self.client.cookies["django_language"] = "en"
+
+    def review(self, decision, **data):
+        return self.client.post(reverse("admin:music_song_review", args=[self.song.pk, decision]), data)
+
+    def test_dashboard_lists_waiting_songs(self):
+        response = self.client.get(reverse("admin:index"))
+        self.assertContains(response, "Waiting for review")
+        self.assertContains(response, "Waiting song")
+
+    def test_publish_from_the_dashboard(self):
+        response = self.review("approve", next=reverse("admin:index"))
+        self.assertRedirects(response, reverse("admin:index"))
+        self.song.refresh_from_db()
+        self.assertEqual((self.song.status, self.song.reviewed_by), ("approved", self.moderator))
+        self.assertTrue(LogEntry.objects.filter(object_id=str(self.song.pk)).exists())
+
+    def test_reject(self):
+        self.review("reject")
+        self.song.refresh_from_db()
+        self.assertEqual(self.song.status, "rejected")
+
+    def test_outside_return_address_is_ignored(self):
+        response = self.review("approve", next="https://evil.example/")
+        self.assertRedirects(response, reverse("admin:music_song_changelist"))
+
+    def test_needs_post_and_a_known_decision(self):
+        url = reverse("admin:music_song_review", args=[self.song.pk, "approve"])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.review("delete").status_code, 403)
+        self.song.refresh_from_db()
+        self.assertEqual(self.song.status, "pending")
+
+    def test_staff_without_song_permission_cannot_review(self):
+        clerk = get_user_model().objects.create_user("clerk", password="correct-horse-battery", is_staff=True)
+        self.client.force_login(clerk)
+        self.assertEqual(self.review("approve").status_code, 403)
+        self.assertNotContains(self.client.get(reverse("admin:index")), "Waiting song")
+
+    def test_song_list_shows_status_and_buttons(self):
+        response = self.client.get(reverse("admin:music_song_changelist"))
+        self.assertContains(response, "status-badge is-pending")
+        self.assertContains(response, reverse("admin:music_song_review", args=[self.song.pk, "approve"]))
+
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class ChartTests(TestCase):
+    def setUp(self):
+        self.listeners = [get_user_model().objects.create_user(f"l{n}", password="correct-horse-battery") for n in range(3)]
+
+    def song(self, title, ratings=(), **fields):
+        song = Song.objects.create(title=title, artist="A", status=fields.pop("status", "approved"), **fields)
+        for listener, rating in zip(self.listeners, ratings):
+            Review.objects.create(song=song, user=listener, rating=rating)
+        return song
+
+    def chart(self):
+        context = self.client.get(reverse("home")).context
+        return [s.title for s in context["pinned"]], [s.title for s in context["top_rated"]]
+
+    def test_best_rated_first_and_more_ratings_win_ties(self):
+        self.song("Good", ratings=(4,))
+        self.song("Best", ratings=(5,))
+        self.song("Best and popular", ratings=(5, 5))
+        self.song("Unrated")
+        self.song("Hidden", ratings=(5,), status="pending")
+        self.assertEqual(self.chart(), ([], ["Best and popular", "Best", "Good"]))
+
+    def test_pinned_songs_come_first_and_the_chart_holds_five(self):
+        self.song("Pinned", featured=True)
+        for n in range(6):
+            self.song(f"Rated {n}", ratings=(5 - n % 5,))
+        pinned, top_rated = self.chart()
+        self.assertEqual(pinned, ["Pinned"])
+        self.assertEqual(len(top_rated), 4)
+        self.assertNotIn("Pinned", top_rated)
+
+    def test_moderator_pins_and_unpins_a_song(self):
+        song = self.song("Pick me")
+        self.client.force_login(get_user_model().objects.create_superuser("mod", password="correct-horse-battery"))
+        self.client.post(reverse("admin:music_song_review", args=[song.pk, "pin"]))
+        self.assertEqual(self.chart()[0], ["Pick me"])
+        self.client.post(reverse("admin:music_song_review", args=[song.pk, "unpin"]))
+        self.assertEqual(self.chart()[0], [])
