@@ -1,0 +1,18 @@
+{# One song in the home page chart. `rank` is empty for a song a moderator pinned. #}
+<li>
+  <a class="chart-row{% if not rank %} is-pinned{% endif %}" href="{% url 'song_detail' song.pk %}">
+    <span class="chart-rank{% if rank == 1 %} is-top{% endif %}">{% if rank %}{{ rank }}{% else %}<span class="on-air" aria-hidden="true"></span>{% endif %}</span>
+    <span class="chart-cover">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="" loading="lazy">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="" loading="lazy">{% else %}<span aria-hidden="true">{{ song.title|first }}</span>{% endif %}</span>
+    <span class="chart-text">
+      <b dir="auto">{{ song.title }}</b>
+      <span><bdi>{{ song.artist }}</bdi></span>
+      {% if not rank %}<em>{% if is_ar %}اختيار المشرف{% else %}Moderator's pick{% endif %}</em>{% endif %}
+    </span>
+    {% if song.review_count %}
+    <span class="chart-score" aria-label="{% if is_ar %}التقييم {{ song.rating_avg|floatformat:1 }} من 5{% else %}Rated {{ song.rating_avg|floatformat:1 }} out of 5{% endif %}">
+      <b>★ {{ song.rating_avg|floatformat:1 }}</b>
+      <small>{% with n=song.review_count %}{% if is_ar %}{% if n == 1 %}تقييم واحد{% elif n == 2 %}تقييمين{% elif n <= 10 %}{{ n }} تقييمات{% else %}{{ n }} تقييم{% endif %}{% else %}{{ n }} rating{{ n|pluralize }}{% endif %}{% endwith %}</small>
+    </span>
+    {% endif %}
+  </a>
+</li>

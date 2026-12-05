@@ -106,6 +106,8 @@ body { font-size: 0.9375rem; }
 .review-button:hover { border-color: var(--body-fg); }
 .review-button.is-publish { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); }
 .review-button.is-publish:hover { background: var(--amber-hover); }
+.review-button.is-pinned { display: inline-flex; align-items: center; gap: 8px; background: var(--night); border-color: var(--night); color: #fff; }
+.pin-lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
 
 /* ---------- Dashboard: the review queue ---------- */
 .review-queue { margin-bottom: 32px; }

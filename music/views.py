@@ -10,6 +10,7 @@ from .forms import SongSubmissionForm, ReviewForm, RegistrationForm, ProfilePhot
 from .models import Song, Profile, Review
 
 SONGS_PER_PAGE = 12
+CHART_SIZE = 5
 
 
 def _language(request):
@@ -35,11 +36,24 @@ def home(request):
     approved = Song.objects.filter(status="approved")
     # Every genre that has approved songs, unaffected by the current filter, for the genre tabs.
     all_genres = list(approved.order_by("genre").values("genre").annotate(count=Count("id")))
-    featured = approved.filter(featured=True).first() or approved.first()
+    pinned, top_rated = top_chart(approved)
     return render(request, "music/home.html", {
         "songs": page.object_list, "page": page, "all_genres": all_genres,
-        "selected_genre": genre, "query": query, "featured": featured,
+        "selected_genre": genre, "query": query, "pinned": pinned, "top_rated": top_rated,
     })
+
+
+def top_chart(approved):
+    """The home page chart: songs a moderator pinned come first, then the
+    best-rated songs fill the rest. A song needs at least one rating to rank,
+    and ties go to the song more listeners rated."""
+    songs = approved.annotate(rating_avg=Avg("reviews__rating"), review_count=Count("reviews"))
+    pinned = list(songs.filter(featured=True).order_by("-created_at")[:CHART_SIZE])
+    top_rated = list(
+        songs.filter(featured=False, review_count__gt=0)
+        .order_by("-rating_avg", "-review_count", "title")[:CHART_SIZE - len(pinned)]
+    )
+    return pinned, top_rated
 
 
 def song_detail(request, pk):

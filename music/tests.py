@@ -162,7 +162,6 @@ class PageRenderTests(TestCase):
     def test_genre_tabs_list_only_published_genres(self):
         response = self.client.get(reverse("home") + "?genre=بوب")
         self.assertEqual([g["genre"] for g in response.context["all_genres"]], ["بوب"])
-        self.assertEqual(response.context["featured"], self.song)
 
 
 @override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
@@ -311,3 +310,45 @@ class AdminReviewTests(TestCase):
         response = self.client.get(reverse("admin:music_song_changelist"))
         self.assertContains(response, "status-badge is-pending")
         self.assertContains(response, reverse("admin:music_song_review", args=[self.song.pk, "approve"]))
+
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class ChartTests(TestCase):
+    def setUp(self):
+        self.listeners = [get_user_model().objects.create_user(f"l{n}", password="correct-horse-battery") for n in range(3)]
+
+    def song(self, title, ratings=(), **fields):
+        song = Song.objects.create(title=title, artist="A", status=fields.pop("status", "approved"), **fields)
+        for listener, rating in zip(self.listeners, ratings):
+            Review.objects.create(song=song, user=listener, rating=rating)
+        return song
+
+    def chart(self):
+        context = self.client.get(reverse("home")).context
+        return [s.title for s in context["pinned"]], [s.title for s in context["top_rated"]]
+
+    def test_best_rated_first_and_more_ratings_win_ties(self):
+        self.song("Good", ratings=(4,))
+        self.song("Best", ratings=(5,))
+        self.song("Best and popular", ratings=(5, 5))
+        self.song("Unrated")
+        self.song("Hidden", ratings=(5,), status="pending")
+        self.assertEqual(self.chart(), ([], ["Best and popular", "Best", "Good"]))
+
+    def test_pinned_songs_come_first_and_the_chart_holds_five(self):
+        self.song("Pinned", featured=True)
+        for n in range(6):
+            self.song(f"Rated {n}", ratings=(5 - n % 5,))
+        pinned, top_rated = self.chart()
+        self.assertEqual(pinned, ["Pinned"])
+        self.assertEqual(len(top_rated), 4)
+        self.assertNotIn("Pinned", top_rated)
+
+    def test_moderator_pins_and_unpins_a_song(self):
+        song = self.song("Pick me")
+        self.client.force_login(get_user_model().objects.create_superuser("mod", password="correct-horse-battery"))
+        self.client.post(reverse("admin:music_song_review", args=[song.pk, "pin"]))
+        self.assertEqual(self.chart()[0], ["Pick me"])
+        self.client.post(reverse("admin:music_song_review", args=[song.pk, "unpin"]))
+        self.assertEqual(self.chart()[0], [])

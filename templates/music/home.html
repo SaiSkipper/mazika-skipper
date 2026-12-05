@@ -16,15 +16,14 @@
       </form>
     </div>
 
-    {% if featured %}
-    <a class="on-air-card" href="{% url 'song_detail' featured.pk %}">
-      <span class="on-air-label"><span class="on-air" aria-hidden="true"></span>{% if is_ar %}على الهوا الآن{% else %}On air now{% endif %}</span>
-      <span class="on-air-cover">{% if featured.cover_image %}<img src="{{ featured.cover_image.url }}" alt="">{% elif featured.cover_url %}<img src="{{ featured.cover_url }}" alt="">{% else %}<span class="cover-type tone-plum" aria-hidden="true"><b dir="auto">{{ featured.title }}</b><i dir="auto">{{ featured.artist }}</i></span>{% endif %}</span>
-      <span class="on-air-title" dir="auto">{{ featured.title }}</span>
-      <span class="on-air-artist"><bdi>{{ featured.artist }}</bdi>{% if featured.year %}{% if is_ar %}، {% else %}, {% endif %}{{ featured.year }}{% endif %}</span>
-      {% if featured.description %}<span class="on-air-story" dir="auto">{{ featured.description|truncatewords:26 }}</span>{% endif %}
-      {% if featured.submitted_by %}<span class="on-air-by">{% if is_ar %}إهداء من{% else %}Shared by{% endif %} {{ featured.submitted_by.username }}</span>{% endif %}
-    </a>
+    {% if pinned or top_rated %}
+    <aside class="chart" aria-labelledby="chart-title">
+      <h2 id="chart-title">{% if is_ar %}الأعلى تقييمًا{% else %}Top rated{% endif %}</h2>
+      <ol class="chart-list">
+        {% for song in pinned %}{% include "music/_chart_row.html" with rank=None %}{% endfor %}
+        {% for song in top_rated %}{% include "music/_chart_row.html" with rank=forloop.counter %}{% endfor %}
+      </ol>
+    </aside>
     {% endif %}
   </div>
 
