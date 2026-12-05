@@ -35,10 +35,13 @@ pip install -r requirements.txt
 set DJANGO_DEBUG=1              # macOS/Linux: export DJANGO_DEBUG=1
 python manage.py migrate
 python manage.py createsuperuser
+python manage.py seed_demo        # optional: demo listeners, songs and ratings
 python manage.py runserver
 ```
 
 Then open http://127.0.0.1:8000. Approve submitted songs from http://127.0.0.1:8000/admin.
+
+`seed_demo` adds 14 songs, ratings and three listeners (`lina`, `omar`, `sara`, password `listen-to-the-story`), plus one song waiting for review so you can try approving it in the admin. It only runs with `DJANGO_DEBUG=1` and adds only what is missing.
 
 Run the tests with `python manage.py test music`. Set `DJANGO_SECRET_KEY` to any value, or `DJANGO_DEBUG=1`.
 
