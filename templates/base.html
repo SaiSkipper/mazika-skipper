@@ -11,13 +11,13 @@
   <title>{% block title %}{% if is_ar %}مازيكا سكيبر — اكتشف أغنيتك القادمة{% else %}Mazika Skipper — Find your next song{% endif %}{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'music/style.css' %}?v=20">
+  <link rel="stylesheet" href="{% static 'music/style.css' %}?v=21">
 </head>
 <body>
 <a class="skip-link" href="#main">{% if is_ar %}تخطَّ إلى المحتوى{% else %}Skip to content{% endif %}</a>
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="{% url 'home' %}"><span class="on-air" aria-hidden="true"></span>{% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}</a>
+    <a class="brand" href="{% url 'home' %}"><img class="logo" src="{% static 'music/logo.svg' %}" alt="" width="30" height="30">{% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}</a>
     <nav class="account" aria-label="{% if is_ar %}الحساب{% else %}Account{% endif %}">
       <form class="language-switch" action="{% url 'set_language' %}" method="post">{% csrf_token %}<input name="next" type="hidden" value="{{ request.get_full_path }}"><input name="language" type="hidden" value="{% if is_ar %}en{% else %}ar{% endif %}"><button type="submit" lang="{% if is_ar %}en{% else %}ar{% endif %}" aria-label="{% if is_ar %}English{% else %}العربية{% endif %}">{% if is_ar %}EN{% else %}عربي{% endif %}</button></form>
       {% if user.is_authenticated %}
@@ -36,7 +36,7 @@
 <main id="main">{% block content %}{% endblock %}</main>
 <footer class="site-footer" id="about">
   <div class="footer-inner">
-    <span class="brand"><span class="on-air" aria-hidden="true"></span>{% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}</span>
+    <span class="brand"><img class="logo" src="{% static 'music/logo.svg' %}" alt="" width="24" height="24">{% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}</span>
     <p>{% if is_ar %}أغانٍ يشاركها المستمعون مع حكاياتهم، وكل مشاركة يراجعها مشرف قبل النشر.{% else %}Songs shared by listeners with their stories. A moderator reviews every one before it goes live.{% endif %}</p>
   </div>
 </footer>
