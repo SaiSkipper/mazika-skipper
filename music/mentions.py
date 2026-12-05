@@ -1,8 +1,14 @@
 """@mentions in comments and replies: "@sara" links to sara's profile.
 
 Only names of existing accounts become links; anything else stays plain text.
+Usernames are unique regardless of letter case, so "@Sara" means sara too.
 """
 import re
+from functools import reduce
+from operator import or_
+
+from django.contrib.auth import get_user_model
+from django.db.models import Q
 
 from django.urls import reverse
 from django.utils.html import escape, format_html
@@ -18,11 +24,22 @@ def mentioned_names(text):
     return set(MENTION.findall(text or ""))
 
 
-def render_with_mentions(text, known_names):
-    """Escape `text`, link mentions of `known_names`, and keep its line breaks."""
+def find_accounts(names):
+    """Map each mentioned name, lowercased, to the username of its account, in one query."""
+    if not names:
+        return {}
+    match_any = reduce(or_, (Q(username__iexact=name) for name in names))
+    usernames = get_user_model().objects.filter(match_any).values_list("username", flat=True)
+    return {username.lower(): username for username in usernames}
+
+
+def render_with_mentions(text, accounts):
+    """Escape `text`, link mentions of `accounts` (from find_accounts), and keep its line breaks.
+
+    A mention shows the account's own spelling: "@Sara" is displayed as "@sara"."""
     def link(match):
-        name = match.group(1)
-        if name not in known_names:
+        name = accounts.get(match.group(1).lower())
+        if name is None:
             return match.group(0)
         return format_html('<a class="mention" href="{}">@{}</a>', reverse("public_profile", args=[name]), name)
 

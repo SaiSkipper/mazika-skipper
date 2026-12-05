@@ -16,7 +16,8 @@ from django.urls import reverse
 from PIL import Image
 
 from .models import Profile, Review, ReviewReply, Song
-from .mentions import mentioned_names, render_with_mentions
+from .forms import RegistrationForm
+from .mentions import find_accounts, mentioned_names, render_with_mentions
 from .security import client_ip
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -484,7 +485,7 @@ class MentionTests(TestCase):
         self.assertEqual(mentioned_names("شكرًا @لينا!"), {"لينا"})
 
     def test_links_only_known_accounts_and_escapes_the_rest(self):
-        html = render_with_mentions("@sara <b>hi</b> @ghost\nbye", {"sara"})
+        html = render_with_mentions("@sara <b>hi</b> @ghost\nbye", {"sara": "sara"})
         self.assertIn(f'<a class="mention" href="{reverse("public_profile", args=["sara"])}">@sara</a>', html)
         self.assertIn("&lt;b&gt;hi&lt;/b&gt;", html)
         self.assertIn("@ghost<br>bye", html)
@@ -508,6 +509,12 @@ class ThreadPageTests(TestCase):
         ReviewReply.objects.create(review=self.review, user=self.omar, text="@lina agreed")
         self.assertContains(self.page(), f'href="{reverse("public_profile", args=["lina"])}">@lina</a>')
 
+    def test_mentions_ignore_letter_case(self):
+        ReviewReply.objects.create(review=self.review, user=self.omar, text="@LINA agreed")
+        page = self.page()
+        self.assertContains(page, f'href="{reverse("public_profile", args=["lina"])}">@lina</a>')
+        self.assertNotContains(page, "@LINA")
+
     def test_every_reply_can_be_answered(self):
         ReviewReply.objects.create(review=self.review, user=self.lina, text="One")
         self.assertContains(self.page(), 'data-mention="lina"')
@@ -523,3 +530,21 @@ class ThreadPageTests(TestCase):
         for n in range(3):
             ReviewReply.objects.create(review=self.review, user=self.omar, text=f"Reply {n}")
         self.assertNotContains(self.page(), "<button class=\"replies-more\"")
+
+
+class UsernameTests(TestCase):
+    def test_a_name_differing_only_in_letter_case_is_taken(self):
+        get_user_model().objects.create_user("sara", password="correct-horse-battery")
+        form = RegistrationForm(data={"username": "Sara", "password1": "a-long-passphrase-42",
+                                      "password2": "a-long-passphrase-42"})
+        self.assertFalse(form.is_valid())
+        self.assertIn("username", form.errors)
+
+    def test_mentioned_names_are_found_in_one_query(self):
+        users = get_user_model().objects
+        users.create_user("sara")
+        users.create_user("Omar.K")
+        with self.assertNumQueries(1):
+            accounts = find_accounts({"SARA", "omar.k", "ghost"})
+        self.assertEqual(accounts, {"sara": "sara", "omar.k": "Omar.K"})
+        self.assertEqual(find_accounts(set()), {})

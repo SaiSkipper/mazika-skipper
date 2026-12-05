@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .forms import SongSubmissionForm, ReviewForm, CommentForm, ReplyForm, RegistrationForm, ProfilePhotoForm
-from .mentions import mentioned_names
+from .mentions import find_accounts, mentioned_names
 from .models import Song, Profile, Review, ReviewReply
 
 SONGS_PER_PAGE = 12
@@ -70,7 +70,7 @@ def song_detail(request, pk):
         names |= mentioned_names(review.comment)
         for reply in review.replies.all():
             names |= mentioned_names(reply.text)
-    known_names = set(get_user_model().objects.filter(username__in=names).values_list("username", flat=True))
+    known_names = find_accounts(names)
     # A listener who already rated the song sees their rating, ready to change.
     own_review = (reviews.filter(user=request.user, rating__isnull=False).first()
                   if request.user.is_authenticated else None)

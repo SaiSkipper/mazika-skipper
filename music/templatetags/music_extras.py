@@ -27,4 +27,4 @@ def with_mentions(text, known_names):
     """Text with @mentions of existing accounts linked to their profiles."""
     from music.mentions import render_with_mentions
 
-    return render_with_mentions(text, known_names or set())
+    return render_with_mentions(text, known_names or {})
