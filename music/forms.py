@@ -52,6 +52,7 @@ class SongSubmissionForm(forms.ModelForm):
 class ReviewForm(forms.ModelForm):
     def __init__(self, *args, language="ar", **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["rating"].required = True  # this form is the rating; comments use CommentForm
         if str(language).startswith("en"):
             self.fields["rating"].label = "Your rating"
             self.fields["comment"].label = "Your review"
@@ -63,6 +64,18 @@ class ReviewForm(forms.ModelForm):
             "rating": forms.Select(choices=[(i, f"{i} / 5") for i in range(5, 0, -1)]),
             "comment": forms.Textarea(attrs={"rows": 3, "placeholder": "شو رأيك بالأغنية؟"}),
         }
+
+
+class CommentForm(forms.ModelForm):
+    """A comment on a song without stars. The song page writes the form itself."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["comment"].required = True
+
+    class Meta:
+        model = Review
+        fields = ["comment"]
 
 
 class ReplyForm(forms.ModelForm):

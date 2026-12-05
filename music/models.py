@@ -123,20 +123,35 @@ class Song(models.Model):
 
 
 class Review(models.Model):
+    """A listener's post about a song: their rating (with an optional note),
+    or a comment without stars. Each listener rates a song once and can
+    comment as often as they like; only ratings count toward the average."""
+
     song = models.ForeignKey(Song, on_delete=models.CASCADE, related_name="reviews", verbose_name="الأغنية")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="music_reviews")
-    rating = models.PositiveSmallIntegerField("التقييم", validators=[MinValueValidator(1), MaxValueValidator(5)])
+    rating = models.PositiveSmallIntegerField("التقييم", null=True, blank=True,
+                                              validators=[MinValueValidator(1), MaxValueValidator(5)])
     comment = models.TextField("رأيك", max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
-        constraints = [models.UniqueConstraint(fields=["song", "user"], name="one_review_per_user_song")]
+        constraints = [
+            models.UniqueConstraint(fields=["song", "user"], condition=models.Q(rating__isnull=False),
+                                    name="one_rating_per_user_song"),
+            # A post is either a rating or a comment with text, never empty.
+            models.CheckConstraint(condition=models.Q(rating__isnull=False) | ~models.Q(comment=""),
+                                   name="review_has_rating_or_comment"),
+        ]
         verbose_name = "مراجعة"
         verbose_name_plural = "المراجعات"
 
+    @property
+    def is_comment(self):
+        return self.rating is None
+
     def __str__(self):
-        return f"{self.user} — {self.song} ({self.rating}/5)"
+        return f"{self.user} — {self.song} ({self.rating}/5)" if self.rating else f"{self.user} — {self.song}: {self.comment[:40]}"
 
 
 class ReviewReply(models.Model):

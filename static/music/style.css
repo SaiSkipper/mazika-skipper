@@ -284,6 +284,10 @@ p { margin: 0; }
 .reviewer-profile:hover strong { text-decoration: underline; }
 .review-card p { margin-top: 10px; line-height: 1.85; }
 .empty-reviews { color: var(--muted); padding: 16px 0; }
+.comment-form { display: grid; gap: 10px; margin: 16px 0 8px; }
+.comment-form textarea { min-height: 72px; }
+.comment-form .button { justify-self: start; padding: 9px 18px; }
+.review-top time { font-size: 13px; color: var(--muted); }
 
 /* Replies sit under the rating they answer, one level deep. */
 .replies { margin-top: 14px; margin-inline-start: 22px; padding-inline-start: 18px; border-inline-start: 2px solid var(--line); }

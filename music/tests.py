@@ -244,7 +244,8 @@ class SeedDemoTests(TestCase):
         call_command("seed_demo", stdout=io.StringIO())  # a second run adds nothing
         self.assertEqual(Song.objects.filter(status="approved").count(), 14)
         self.assertEqual(Song.objects.filter(status="pending").count(), 1)
-        self.assertEqual(Review.objects.count(), 11)
+        self.assertEqual(Review.objects.filter(rating__isnull=False).count(), 11)
+        self.assertEqual(Review.objects.filter(rating__isnull=True).count(), 3)
         self.assertEqual(ReviewReply.objects.count(), 4)
         self.assertTrue(get_user_model().objects.get(username="lina").check_password("listen-to-the-story"))
 
@@ -419,3 +420,58 @@ class ReplyTests(TestCase):
         with CaptureQueriesContext(connection) as six_replies:
             self.client.get(url)
         self.assertEqual(len(six_replies), len(one_reply))
+
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class CommentTests(TestCase):
+    def setUp(self):
+        self.listener = get_user_model().objects.create_user("lina", password="correct-horse-battery")
+        self.other = get_user_model().objects.create_user("omar", password="correct-horse-battery")
+        self.song = Song.objects.create(title="Song", artist="A", status="approved")
+        self.client.cookies["django_language"] = "en"
+        self.client.force_login(self.listener)
+
+    def comment(self, text="So good"):
+        return self.client.post(reverse("add_comment", args=[self.song.pk]), {"comment": text})
+
+    def test_a_listener_can_comment_many_times_besides_their_rating(self):
+        self.client.post(reverse("add_review", args=[self.song.pk]), {"rating": 4, "comment": "Nice"})
+        self.comment("First thought")
+        self.comment("Second thought")
+        self.assertEqual(Review.objects.filter(user=self.listener).count(), 3)
+        page = self.client.get(reverse("song_detail", args=[self.song.pk]))
+        self.assertContains(page, "First thought")
+        self.assertContains(page, "Second thought")
+        self.assertEqual(page.context["own_review"].rating, 4)
+
+    def test_comments_do_not_change_the_rating(self):
+        Review.objects.create(song=self.song, user=self.other, rating=2)
+        self.comment()
+        page = self.client.get(reverse("song_detail", args=[self.song.pk]))
+        self.assertEqual(page.context["song"].rating_avg, 2)
+        self.assertEqual([s.review_count for s in self.client.get(reverse("home")).context["top_rated"]], [1])
+
+    def test_updating_the_rating_leaves_comments_alone(self):
+        self.comment("Keep me")
+        self.client.post(reverse("add_review", args=[self.song.pk]), {"rating": 5})
+        self.client.post(reverse("add_review", args=[self.song.pk]), {"rating": 3})
+        self.assertEqual(Review.objects.get(user=self.listener, rating__isnull=False).rating, 3)
+        self.assertTrue(Review.objects.filter(comment="Keep me", rating__isnull=True).exists())
+
+    def test_empty_comment_is_refused(self):
+        self.comment("")
+        self.assertFalse(Review.objects.exists())
+
+    def test_a_rating_is_still_required_in_the_rating_form(self):
+        self.client.post(reverse("add_review", args=[self.song.pk]), {"comment": "No stars"})
+        self.assertFalse(Review.objects.exists())
+
+    def test_only_the_author_deletes_a_comment_and_ratings_cannot_be_deleted_here(self):
+        mine = Review.objects.create(song=self.song, user=self.listener, comment="Mine")
+        theirs = Review.objects.create(song=self.song, user=self.other, comment="Theirs")
+        rating = Review.objects.create(song=self.song, user=self.listener, rating=5)
+        self.assertEqual(self.client.post(reverse("delete_comment", args=[theirs.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("delete_comment", args=[rating.pk])).status_code, 404)
+        self.client.post(reverse("delete_comment", args=[mine.pk]))
+        self.assertEqual(set(Review.objects.values_list("pk", flat=True)), {theirs.pk, rating.pk})
