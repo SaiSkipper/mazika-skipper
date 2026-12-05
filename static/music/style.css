@@ -297,12 +297,17 @@ p { margin: 0; }
 .reply-top strong { font-size: 15px; }
 .reply-top time { font-size: 13px; color: var(--muted); }
 .reply p { margin-top: 6px; line-height: 1.8; font-size: 15px; }
-.reply-delete { margin-top: 4px; }
-.reply-delete button, .reply-box summary {
+.reply-actions { display: flex; align-items: center; gap: 18px; margin-top: 4px; }
+.replies.is-collapsed .reply.is-extra { display: none; }
+.mention { color: var(--amber-text); font-weight: 600; text-decoration: none; }
+.mention:hover { text-decoration: underline; text-underline-offset: 3px; }
+.reply-hint { font-size: 13px; color: var(--muted); }
+.reply-delete button, .reply-box summary, .reply-to, .replies-more {
   background: none; border: 0; padding: 0; font: 600 14px var(--body); color: var(--muted); cursor: pointer;
   text-decoration: underline; text-underline-offset: 4px;
 }
-.reply-delete button:hover, .reply-box summary:hover { color: var(--ink); }
+.reply-delete button:hover, .reply-box summary:hover, .reply-to:hover, .replies-more:hover { color: var(--ink); }
+.replies-more { display: block; margin: 6px 0 4px; color: var(--ink); }
 .reply-box { margin-top: 10px; }
 .reply-box summary { list-style: none; display: inline-block; }
 .reply-box summary::-webkit-details-marker { display: none; }

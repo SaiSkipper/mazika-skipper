@@ -46,29 +46,36 @@
           {% if review.rating %}<span class="stars" aria-label="{{ review.rating }} / 5">{% for _ in '12345' %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
           {% else %}<time datetime="{{ review.created_at|date:'c' }}">{{ review.created_at|ago:LANGUAGE_CODE }}</time>{% endif %}
         </div>
-        {% if review.comment %}<p dir="auto">{{ review.comment|linebreaksbr }}</p>{% endif %}
+        {% if review.comment %}<p dir="auto">{{ review.comment|with_mentions:known_names }}</p>{% endif %}
         {% if review.is_comment and review.user == user or review.is_comment and perms.music.delete_review %}
         <form class="reply-delete" method="post" action="{% url 'delete_comment' review.pk %}">{% csrf_token %}<button type="submit">{% if is_ar %}احذف التعليق{% else %}Delete comment{% endif %}</button></form>
         {% endif %}
         {% with replies=review.replies.all %}
         {% if replies or user.is_authenticated %}
-        <div class="replies">
+        <div class="replies" data-thread>
           {% for reply in replies %}
-          <div class="reply" id="reply-{{ reply.pk }}">
+          <div class="reply{% if forloop.counter > 3 %} is-extra{% endif %}" id="reply-{{ reply.pk }}">
             <div class="reply-top">
               <a class="reviewer-profile" href="{% url 'public_profile' reply.user.username %}">{% if reply.user.profile.photo %}<img class="avatar avatar-small" src="{{ reply.user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-small avatar-placeholder" aria-hidden="true">{{ reply.user.username|first|upper }}</span>{% endif %}<strong>{{ reply.user.username }}</strong></a>
               <time datetime="{{ reply.created_at|date:'c' }}">{{ reply.created_at|ago:LANGUAGE_CODE }}</time>
             </div>
-            <p dir="auto">{{ reply.text|linebreaksbr }}</p>
-            {% if reply.user == user or perms.music.delete_reviewreply %}
-            <form class="reply-delete" method="post" action="{% url 'delete_reply' reply.pk %}">{% csrf_token %}<button type="submit">{% if is_ar %}احذف الرد{% else %}Delete reply{% endif %}</button></form>
-            {% endif %}
+            <p dir="auto">{{ reply.text|with_mentions:known_names }}</p>
+            <div class="reply-actions">
+              {% if user.is_authenticated %}<button class="reply-to" type="button" data-mention="{{ reply.user.username }}" hidden>{% if is_ar %}ردّ{% else %}Reply{% endif %}</button>{% endif %}
+              {% if reply.user == user or perms.music.delete_reviewreply %}
+              <form class="reply-delete" method="post" action="{% url 'delete_reply' reply.pk %}">{% csrf_token %}<button type="submit">{% if is_ar %}احذف الرد{% else %}Delete reply{% endif %}</button></form>
+              {% endif %}
+            </div>
           </div>
           {% endfor %}
+          {% if replies|length > 3 %}{% with more=replies|length|add:"-3" %}
+          <button class="replies-more" type="button" hidden>{% if is_ar %}{% if more == 1 %}اعرض ردّ كمان{% elif more == 2 %}اعرض ردّين كمان{% elif more <= 10 %}اعرض {{ more }} ردود كمان{% else %}اعرض {{ more }} ردّ كمان{% endif %}{% else %}Show {{ more }} more repl{{ more|pluralize:"y,ies" }}{% endif %}</button>
+          {% endwith %}{% endif %}
           {% if user.is_authenticated %}
-          <details class="reply-box">
+          <details class="reply-box" data-reply-box>
             <summary>{% if review.user == user %}{% if is_ar %}أضف ردًا{% else %}Add a reply{% endif %}{% elif is_ar %}ردّ على {{ review.user.username }}{% else %}Reply to {{ review.user.username }}{% endif %}</summary>
             <form method="post" action="{% url 'add_reply' review.pk %}">{% csrf_token %}
+              <p class="reply-hint">{% if is_ar %}اكتب @ واسم الشخص عشان تمنشنه.{% else %}Type @ and a name to mention someone.{% endif %}</p>
               <textarea name="text" rows="2" maxlength="500" required dir="auto" aria-label="{% if is_ar %}ردّك على {{ review.user.username }}{% else %}Your reply to {{ review.user.username }}{% endif %}" placeholder="{% if is_ar %}اكتب ردّك...{% else %}Write a reply...{% endif %}"></textarea>
               <button class="button button-dark" type="submit">{% if is_ar %}انشر الرد{% else %}Post reply{% endif %}</button>
             </form>
@@ -105,6 +112,35 @@
 (function () {
   var more = "{% if is_ar %}اقرأ المزيد{% else %}Read more{% endif %}";
   var less = "{% if is_ar %}عرض أقل{% else %}Show less{% endif %}";
+  // Threads longer than three replies start folded, with a button for the rest.
+  document.querySelectorAll("[data-thread]").forEach(function (thread) {
+    var more = thread.querySelector(".replies-more");
+    if (more) {
+      var target = location.hash && thread.querySelector(location.hash);
+      if (!(target && target.classList.contains("is-extra"))) {
+        thread.classList.add("is-collapsed");
+        more.hidden = false;
+      }
+      more.addEventListener("click", function () {
+        thread.classList.remove("is-collapsed");
+        more.remove();
+      });
+    }
+    // "Reply" on a reply opens the thread's box with @name already written.
+    var box = thread.querySelector("[data-reply-box]");
+    thread.querySelectorAll("[data-mention]").forEach(function (button) {
+      if (!box) return;
+      button.hidden = false;
+      button.addEventListener("click", function () {
+        var field = box.querySelector("textarea"), mention = "@" + button.dataset.mention + " ";
+        box.open = true;
+        if (field.value.indexOf(mention) === -1) field.value = mention + field.value;
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+      });
+    });
+  });
+
   document.querySelectorAll("[data-expandable-description]").forEach(function (box) {
     var text = box.querySelector("blockquote"), button = box.querySelector("button");
     box.classList.add("is-collapsed");

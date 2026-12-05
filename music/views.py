@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .forms import SongSubmissionForm, ReviewForm, CommentForm, ReplyForm, RegistrationForm, ProfilePhotoForm
+from .mentions import mentioned_names
 from .models import Song, Profile, Review, ReviewReply
 
 SONGS_PER_PAGE = 12
@@ -63,12 +64,19 @@ def song_detail(request, pk):
     song = get_object_or_404(Song.objects.filter(status="approved").annotate(rating_avg=Avg("reviews__rating")), pk=pk)
     replies = ReviewReply.objects.select_related("user", "user__profile")
     reviews = song.reviews.select_related("user", "user__profile").prefetch_related(Prefetch("replies", queryset=replies))
+    # Which @names on the page belong to real accounts, found in one query.
+    names = set()
+    for review in reviews:
+        names |= mentioned_names(review.comment)
+        for reply in review.replies.all():
+            names |= mentioned_names(reply.text)
+    known_names = set(get_user_model().objects.filter(username__in=names).values_list("username", flat=True))
     # A listener who already rated the song sees their rating, ready to change.
     own_review = (reviews.filter(user=request.user, rating__isnull=False).first()
                   if request.user.is_authenticated else None)
     form = ReviewForm(instance=own_review, language=_language(request))
     return render(request, "music/song_detail.html", {
-        "song": song, "reviews": reviews, "form": form, "own_review": own_review,
+        "song": song, "reviews": reviews, "form": form, "own_review": own_review, "known_names": known_names,
     })
 
 

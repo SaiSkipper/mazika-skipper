@@ -16,6 +16,7 @@ from django.urls import reverse
 from PIL import Image
 
 from .models import Profile, Review, ReviewReply, Song
+from .mentions import mentioned_names, render_with_mentions
 from .security import client_ip
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -475,3 +476,50 @@ class CommentTests(TestCase):
         self.assertEqual(self.client.post(reverse("delete_comment", args=[rating.pk])).status_code, 404)
         self.client.post(reverse("delete_comment", args=[mine.pk]))
         self.assertEqual(set(Review.objects.values_list("pk", flat=True)), {theirs.pk, rating.pk})
+
+
+class MentionTests(TestCase):
+    def test_finds_names_but_not_email_addresses_or_a_final_dot(self):
+        self.assertEqual(mentioned_names("Thanks @sara. Ask @omar_1 or mail me@example.com"), {"sara", "omar_1"})
+        self.assertEqual(mentioned_names("شكرًا @لينا!"), {"لينا"})
+
+    def test_links_only_known_accounts_and_escapes_the_rest(self):
+        html = render_with_mentions("@sara <b>hi</b> @ghost\nbye", {"sara"})
+        self.assertIn(f'<a class="mention" href="{reverse("public_profile", args=["sara"])}">@sara</a>', html)
+        self.assertIn("&lt;b&gt;hi&lt;/b&gt;", html)
+        self.assertIn("@ghost<br>bye", html)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class ThreadPageTests(TestCase):
+    def setUp(self):
+        users = get_user_model().objects
+        self.lina = users.create_user("lina", password="correct-horse-battery")
+        self.omar = users.create_user("omar", password="correct-horse-battery")
+        self.song = Song.objects.create(title="Song", artist="A", status="approved")
+        self.review = Review.objects.create(song=self.song, user=self.lina, rating=4)
+        self.client.cookies["django_language"] = "en"
+        self.client.force_login(self.omar)
+
+    def page(self):
+        return self.client.get(reverse("song_detail", args=[self.song.pk]))
+
+    def test_mentions_link_to_profiles_on_the_song_page(self):
+        ReviewReply.objects.create(review=self.review, user=self.omar, text="@lina agreed")
+        self.assertContains(self.page(), f'href="{reverse("public_profile", args=["lina"])}">@lina</a>')
+
+    def test_every_reply_can_be_answered(self):
+        ReviewReply.objects.create(review=self.review, user=self.lina, text="One")
+        self.assertContains(self.page(), 'data-mention="lina"')
+
+    def test_threads_longer_than_three_fold(self):
+        for n in range(5):
+            ReviewReply.objects.create(review=self.review, user=self.omar, text=f"Reply {n}")
+        page = self.page()
+        self.assertContains(page, 'class="reply is-extra"', count=2)
+        self.assertContains(page, "Show 2 more replies")
+
+    def test_short_threads_do_not_fold(self):
+        for n in range(3):
+            ReviewReply.objects.create(review=self.review, user=self.omar, text=f"Reply {n}")
+        self.assertNotContains(self.page(), "<button class=\"replies-more\"")

@@ -20,3 +20,11 @@ def ago(value, language):
     if (timezone.now() - value).total_seconds() < 60:
         return "just now" if english else "هلأ"
     return f"{timesince(value)} ago" if english else f"قبل {timesince(value)}"
+
+
+@register.filter
+def with_mentions(text, known_names):
+    """Text with @mentions of existing accounts linked to their profiles."""
+    from music.mentions import render_with_mentions
+
+    return render_with_mentions(text, known_names or set())
