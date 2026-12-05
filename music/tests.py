@@ -381,7 +381,7 @@ class ReplyTests(TestCase):
                              fetch_redirect_response=False)
         page = self.client.get(reverse("song_detail", args=[self.song.pk]))
         self.assertContains(page, "&lt;b&gt;I agree&lt;/b&gt;")  # shown as text, not HTML
-        self.assertContains(page, "Reply to lina")
+        self.assertContains(page, "Reply to <bdi>lina</bdi>")
 
     def test_visitors_must_log_in(self):
         response = self.reply()
