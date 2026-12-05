@@ -76,6 +76,7 @@ TEMPLATES = [{
         "django.template.context_processors.i18n",
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
+        "music.context_processors.language",
     ]},
 }]
 WSGI_APPLICATION = "moodboard.wsgi.application"

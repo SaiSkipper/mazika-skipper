@@ -124,3 +124,40 @@ class ClientIpTests(TestCase):
     def test_uses_address_seen_by_trusted_proxy(self):
         # The visitor forged "6.6.6.6"; the proxy appended the real address.
         self.assertEqual(client_ip(self.request("6.6.6.6, 203.0.113.7")), "203.0.113.7")
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class PageRenderTests(TestCase):
+    """Every page renders in both languages, logged in and out."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("lina", password="correct-horse-battery")
+        self.song = Song.objects.create(title="Song", artist="Artist", genre="بوب", status="approved",
+                                        description="A story", submitted_by=self.user)
+        Song.objects.create(title="Hidden", artist="Nobody", genre="جاز", status="pending")
+
+    def pages(self):
+        return [
+            reverse("home"), reverse("home") + "?genre=بوب", reverse("home") + "?q=nothing-matches",
+            reverse("song_detail", args=[self.song.pk]), reverse("public_profile", args=["lina"]),
+            reverse("login"), reverse("register"),
+        ]
+
+    def test_pages_render_in_both_languages(self):
+        for language in ("ar", "en"):
+            for logged_in in (False, True):
+                self.client.logout()
+                if logged_in:
+                    self.client.force_login(self.user)
+                self.client.cookies["django_language"] = language
+                urls = self.pages() + ([reverse("submit_song"), reverse("profile_photo")] if logged_in else [])
+                for url in urls:
+                    with self.subTest(url=url, language=language, logged_in=logged_in):
+                        response = self.client.get(url)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertContains(response, 'dir="rtl"' if language == "ar" else 'dir="ltr"')
+
+    def test_genre_dial_lists_only_published_genres(self):
+        response = self.client.get(reverse("home") + "?genre=بوب")
+        self.assertEqual([g["genre"] for g in response.context["all_genres"]], ["بوب"])
+        self.assertEqual(response.context["featured"], self.song)

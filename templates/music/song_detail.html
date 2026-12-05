@@ -1,6 +1,82 @@
 {% extends 'base.html' %}
 {% load music_extras %}
-{% block title %}{{ song.title }} — Mazika Skipper<script>(function(){document.querySelectorAll("[data-expandable-description]").forEach(function(box){var text=box.querySelector("p"),button=box.querySelector("button");box.classList.add("is-collapsed");if(text.scrollHeight>text.clientHeight+2){button.hidden=false;button.addEventListener("click",function(){var expanded=box.classList.toggle("is-expanded");box.classList.toggle("is-collapsed",!expanded);button.setAttribute("aria-expanded",String(expanded));button.textContent=expanded?"{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}عرض أقل{% else %}Show less{% endif %}":"{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}اقرأ المزيد{% else %}Read more{% endif %}";});}else{box.classList.remove("is-collapsed");}});})();</script>{% endblock %}
-{% block content %}<section class="detail-wrap"><a class="back-link" href="{% url 'home' %}">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}← رجوع للاكتشاف{% else %}← Back to discover{% endif %}</a><div class="detail-hero"><div class="detail-cover {% cycle 'cover-peach' 'cover-lilac' 'cover-green' 'cover-blue' %}">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="{{ song.title }}">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="{{ song.title }}">{% else %}<span class="cover-symbol">♫</span><span class="cover-caption">{{ song.title }}</span>{% endif %}</div><div class="detail-copy"><span class="genre-tag">{{ song.genre|genre_name:LANGUAGE_CODE }}</span><h1>{{ song.title }}</h1><h2>{{ song.artist }}{% if song.year %} · {{ song.year }}{% endif %}</h2>{% if song.submitted_by %}<div class="story-author">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}أغنية شاركها{% else %}Shared by{% endif %} <strong><a href="{% url 'public_profile' song.submitted_by.username %}">{{ song.submitted_by.username }}</a></strong></div>{% endif %}<div class="detail-rating">★ {% if song.rating_avg %}{{ song.rating_avg|floatformat:1 }}{% else %}—{% endif %} <span>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}تقييم المستمعين{% else %}Listener rating{% endif %}</span></div>{% if song.song_url %}<a class="song-listen-link" href="{{ song.song_url }}" target="_blank" rel="noopener noreferrer"><span>♫</span>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}استمع إلى الأغنية{% else %}Listen to the song{% endif %}<span class="listen-arrow">↗</span></a>{% else %}<a class="song-listen-link" href="https://www.youtube.com/results?search_query={{ song.artist|urlencode }}+{{ song.title|urlencode }}" target="_blank" rel="noopener noreferrer"><span>♫</span>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}ابحث عن الأغنية على YouTube{% else %}Find this song on YouTube{% endif %}<span class="listen-arrow">↗</span></a>{% endif %}<div class="song-description" data-expandable-description><p>{% if song.description %}{{ song.description|linebreaksbr }}{% elif LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}ما أضاف صاحب الطلب حكاية لهذه الأغنية بعد.{% else %}No story has been added for this song yet.{% endif %}</p><button class="description-toggle" type="button" aria-expanded="false" hidden>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}اقرأ المزيد{% else %}Read more{% endif %}</button></div></div></div>
-<div class="review-layout"><section><div class="section-heading"><div><span class="eyebrow muted">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}آراء المستمعين{% else %}LISTENER REVIEWS{% endif %}</span><h2>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}شو <em>حكوا؟</em>{% else %}What are listeners <em>saying?</em>{% endif %}</h2></div></div>{% for review in reviews %}<article class="review-card"><div class="review-top"><div class="reviewer"><a class="reviewer-profile" href="{% url 'public_profile' review.user.username %}">{% if review.user.profile.photo %}<img class="avatar" src="{{ review.user.profile.photo.url }}" alt="{{ review.user.username }}">{% else %}<span class="avatar avatar-placeholder">{{ review.user.username|first|upper }}</span>{% endif %}<strong>{{ review.user.username }}</strong></a></div><span class="rating">{% for _ in '12345' %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span></div><p>{{ review.comment|default:'—' }}</p></article>{% empty %}<p class="empty-reviews">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}ما في تقييمات لسه. شاركنا رأيك أول واحد!{% else %}No reviews yet. Be the first to share your thoughts!{% endif %}</p>{% endfor %}</section>
-<aside class="review-form"><h3>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}سمعت الأغنية؟{% else %}Listened to this song?{% endif %}</h3><p>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}شاركنا تقييمك وخلي غيرك يكتشفها.{% else %}Leave a rating and help others discover it.{% endif %}</p>{% if user.is_authenticated %}<form method="post" action="{% url 'add_review' song.pk %}">{% csrf_token %}{{ form.as_p }}<button class="button button-dark" type="submit">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}احفظ تقييمي{% else %}Save my rating{% endif %} <span>↗</span></button></form>{% else %}<a class="button button-dark full-button" href="{% url 'login' %}?next={{ request.path }}">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}سجّل دخولك للتقييم{% else %}Log in to review{% endif %} ↗</a>{% endif %}</aside></div></section><script>(function(){document.querySelectorAll("[data-expandable-description]").forEach(function(box){var text=box.querySelector("p"),button=box.querySelector("button");box.classList.add("is-collapsed");if(text.scrollHeight>text.clientHeight+2){button.hidden=false;button.addEventListener("click",function(){var expanded=box.classList.toggle("is-expanded");box.classList.toggle("is-collapsed",!expanded);button.setAttribute("aria-expanded",String(expanded));button.textContent=expanded?"{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}عرض أقل{% else %}Show less{% endif %}":"{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}اقرأ المزيد{% else %}Read more{% endif %}";});}else{box.classList.remove("is-collapsed");}});})();</script>{% endblock %}
+{% block title %}{{ song.title }} — {% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}{% endblock %}
+{% block content %}
+<section class="detail-wrap">
+  <a class="back-link" href="{% url 'home' %}">{% if is_ar %}رجوع لكل الأغاني{% else %}Back to all songs{% endif %}</a>
+
+  <div class="detail-hero">
+    <div class="detail-cover">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="">{% else %}<span class="cover-fallback" aria-hidden="true">♫</span>{% endif %}</div>
+    <div class="detail-copy">
+      <a class="genre-tag" href="{% url 'home' %}?genre={{ song.genre|urlencode }}">{{ song.genre|genre_name:LANGUAGE_CODE }}</a>
+      <h1 dir="auto">{{ song.title }}</h1>
+      <p class="detail-artist">{{ song.artist }}{% if song.year %}{% if is_ar %}، {% else %}, {% endif %}{{ song.year }}{% endif %}</p>
+      <div class="detail-facts">
+        <span class="detail-rating"><b>★ {% if song.rating_avg %}{{ song.rating_avg|floatformat:1 }}{% else %}—{% endif %}</b> {% if is_ar %}تقييم المستمعين{% else %}listener rating{% endif %}</span>
+        {% if song.submitted_by %}<span class="story-author">{% if is_ar %}شاركها{% else %}Shared by{% endif %} <a href="{% url 'public_profile' song.submitted_by.username %}">{{ song.submitted_by.username }}</a></span>{% endif %}
+      </div>
+      {% if song.song_url %}
+      <a class="button button-accent listen" href="{{ song.song_url }}" target="_blank" rel="noopener noreferrer">{% if is_ar %}استمع للأغنية{% else %}Listen to the song{% endif %}</a>
+      {% else %}
+      <a class="button button-accent listen" href="https://www.youtube.com/results?search_query={{ song.artist|urlencode }}+{{ song.title|urlencode }}" target="_blank" rel="noopener noreferrer">{% if is_ar %}ابحث عنها على YouTube{% else %}Find it on YouTube{% endif %}</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <figure class="story" data-expandable-description>
+    <figcaption>{% if is_ar %}الحكاية{% else %}The story{% endif %}{% if song.submitted_by %} <span>{% if is_ar %}بقلم{% else %}by{% endif %} {{ song.submitted_by.username }}</span>{% endif %}</figcaption>
+    <blockquote><p dir="auto">{% if song.description %}{{ song.description|linebreaksbr }}{% elif is_ar %}ما انضافت حكاية لهالأغنية لسا.{% else %}No story has been added for this song yet.{% endif %}</p></blockquote>
+    <button class="description-toggle" type="button" aria-expanded="false" hidden>{% if is_ar %}اقرأ المزيد{% else %}Read more{% endif %}</button>
+  </figure>
+
+  <div class="review-layout">
+    <section class="reviews" aria-labelledby="reviews-title">
+      <h2 id="reviews-title">{% if is_ar %}آراء المستمعين{% else %}What listeners think{% endif %}{% if reviews %} <span>{{ reviews|length }}</span>{% endif %}</h2>
+      {% for review in reviews %}
+      <article class="review-card">
+        <div class="review-top">
+          <a class="reviewer-profile" href="{% url 'public_profile' review.user.username %}">{% if review.user.profile.photo %}<img class="avatar" src="{{ review.user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-placeholder" aria-hidden="true">{{ review.user.username|first|upper }}</span>{% endif %}<strong>{{ review.user.username }}</strong></a>
+          <span class="stars" aria-label="{{ review.rating }} / 5">{% for _ in '12345' %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
+        </div>
+        {% if review.comment %}<p dir="auto">{{ review.comment }}</p>{% endif %}
+      </article>
+      {% empty %}
+      <p class="empty-reviews">{% if is_ar %}ما في تقييمات لسا. كون أول واحد بيقيّمها.{% else %}No reviews yet. Be the first to rate it.{% endif %}</p>
+      {% endfor %}
+    </section>
+
+    <aside class="review-form">
+      <h3>{% if is_ar %}سمعت الأغنية؟{% else %}Heard this song?{% endif %}</h3>
+      <p>{% if is_ar %}قيّمها واكتب رأيك، وساعد غيرك يكتشفها.{% else %}Rate it and help others discover it.{% endif %}</p>
+      {% if user.is_authenticated %}
+      <form method="post" action="{% url 'add_review' song.pk %}">{% csrf_token %}{{ form.as_p }}<button class="button button-dark full-button" type="submit">{% if is_ar %}احفظ تقييمي{% else %}Save my rating{% endif %}</button></form>
+      {% else %}
+      <a class="button button-dark full-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% if is_ar %}سجّل دخولك لتقيّم{% else %}Log in to rate{% endif %}</a>
+      {% endif %}
+    </aside>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var more = "{% if is_ar %}اقرأ المزيد{% else %}Read more{% endif %}";
+  var less = "{% if is_ar %}عرض أقل{% else %}Show less{% endif %}";
+  document.querySelectorAll("[data-expandable-description]").forEach(function (box) {
+    var text = box.querySelector("blockquote"), button = box.querySelector("button");
+    box.classList.add("is-collapsed");
+    if (text.scrollHeight > text.clientHeight + 2) {
+      button.hidden = false;
+      button.addEventListener("click", function () {
+        var expanded = box.classList.toggle("is-expanded");
+        box.classList.toggle("is-collapsed", !expanded);
+        button.setAttribute("aria-expanded", String(expanded));
+        button.textContent = expanded ? less : more;
+      });
+    } else {
+      box.classList.remove("is-collapsed");
+    }
+  });
+})();
+</script>
+{% endblock %}
