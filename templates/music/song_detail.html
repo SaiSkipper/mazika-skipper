@@ -6,7 +6,7 @@
   <a class="back-link" href="{% url 'home' %}">{% if is_ar %}رجوع لكل الأغاني{% else %}Back to all songs{% endif %}</a>
 
   <div class="detail-hero">
-    <div class="detail-cover">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="">{% else %}<span class="cover-fallback" aria-hidden="true">♫</span>{% endif %}</div>
+    <div class="detail-cover">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="">{% else %}<span class="cover-type tone-plum" aria-hidden="true"><b dir="auto">{{ song.title }}</b><i dir="auto">{{ song.artist }}</i></span>{% endif %}</div>
     <div class="detail-copy">
       <a class="genre-tag" href="{% url 'home' %}?genre={{ song.genre|urlencode }}">{{ song.genre|genre_name:LANGUAGE_CODE }}</a>
       <h1 dir="auto">{{ song.title }}</h1>

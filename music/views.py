@@ -15,14 +15,12 @@ def home(request):
         songs = songs.filter(Q(title__icontains=query) | Q(artist__icontains=query) | Q(genre__icontains=query))
     if genre:
         songs = songs.filter(genre=genre)
-    genres = list(songs.order_by("genre").values_list("genre", flat=True).distinct())
-    genre_sections = [{"genre": item, "songs": list(songs.filter(genre=item))} for item in genres]
     approved = Song.objects.filter(status="approved")
     # Every genre that has approved songs, unaffected by the current filter, for the genre dial.
     all_genres = list(approved.order_by("genre").values("genre").annotate(count=Count("id")))
     featured = approved.filter(featured=True).first() or approved.first()
     return render(request, "music/home.html", {
-        "genre_sections": genre_sections, "genres": genres, "all_genres": all_genres,
+        "songs": list(songs.select_related("submitted_by")), "all_genres": all_genres,
         "selected_genre": genre, "query": query, "featured": featured,
     })
 

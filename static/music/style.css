@@ -178,12 +178,11 @@ p { margin: 0; }
 .collection { width: var(--wrap); margin-inline: auto; padding: clamp(40px, 6vw, 64px) 0 clamp(48px, 7vw, 80px); }
 .result-note { color: var(--muted); margin-bottom: 28px; }
 .result-note a { color: var(--ink); margin-inline-start: 10px; }
-.genre-section + .genre-section { margin-top: 56px; }
-.genre-heading {
-  display: flex; align-items: baseline; gap: 14px; font-size: 26px;
-  padding-bottom: 12px; margin-bottom: 24px; border-bottom: 1px solid var(--line);
+.collection-heading {
+  display: flex; align-items: baseline; gap: 14px; font-size: 28px;
+  padding-bottom: 14px; margin-bottom: 28px; border-bottom: 1px solid var(--line);
 }
-.genre-heading span { font: 500 14px var(--body); color: var(--muted); }
+.collection-heading span { font: 500 15px var(--body); color: var(--muted); }
 
 .song-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 32px 24px; }
 .song-card { display: flex; flex-direction: column; text-decoration: none; color: inherit; border-radius: var(--radius); }
@@ -191,10 +190,33 @@ p { margin: 0; }
 .cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
 .song-card:hover .cover img { transform: scale(1.04); }
 .cover-fallback { width: 100%; height: 100%; display: grid; place-items: center; font-size: 56px; color: var(--amber); }
+
+/* A song without an image gets a printed label instead: its title set large,
+   like the hand-lettered inlay of a home-made tape. */
+.cover-type {
+  width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+  padding: 16% 12% 12%; color: #fff; overflow: hidden;
+  background:
+    repeating-linear-gradient(to right, rgba(255, 255, 255, .22) 0 1px, transparent 1px 9px) top / 100% 9% no-repeat,
+    var(--tone, var(--night-2));
+}
+.cover-type b {
+  font: 700 clamp(20px, 2.2vw, 30px)/1.2 var(--display); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cover-type i { font: 500 14px/1.4 var(--body); font-style: normal; opacity: .8; }
+.detail-cover .cover-type b, .on-air-cover .cover-type b { font-size: clamp(28px, 4vw, 44px); }
+.tone-night { --tone: #232748; }
+.tone-plum { --tone: #4a2a4f; }
+.tone-teal { --tone: #1d4a52; }
+.tone-amber { --tone: var(--amber); color: var(--amber-ink); }
+.tone-amber { background-image: repeating-linear-gradient(to right, rgba(43, 29, 0, .25) 0 1px, transparent 1px 9px); }
 .song-title { font-weight: 600; font-size: 17px; line-height: 1.45; margin-top: 12px; }
 .song-card:hover .song-title { text-decoration: underline; text-underline-offset: 4px; }
 .song-artist { color: var(--muted); font-size: 15px; }
-.song-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--muted); margin-top: 6px; }
+.song-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--muted); margin-top: 8px; }
+.song-foot:empty { display: none; }
+.song-genre { background: #e2e3ec; color: var(--ink); border-radius: 999px; padding: 1px 10px; font-size: 13px; }
 .stars { color: var(--amber-text); letter-spacing: 1px; }
 
 .empty-state { text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 64px 24px; }
@@ -293,6 +315,36 @@ form ul:not(.errorlist) { color: var(--muted); font-size: 14px; line-height: 1.7
 .form-wide { grid-column: 1 / -1; }
 .submit-button { margin-top: 6px; }
 
+/* Image upload area (built by upload.js) */
+.upload {
+  display: flex; align-items: center; gap: 16px; cursor: pointer; font-weight: 400;
+  border: 1.5px dashed #b9bbcb; border-radius: 14px; padding: 14px; background: #fafafc;
+  margin: 0;
+}
+.upload:hover, .upload.is-over { border-color: var(--amber); background: #fffaf0; }
+.upload:focus-within { border-color: #e09a00; box-shadow: 0 0 0 3px rgba(255, 178, 30, .35); }
+.upload-thumb {
+  width: 76px; height: 76px; flex: none; border-radius: 10px; overflow: hidden;
+  background: var(--night-2) center / 28px no-repeat;
+  background-image: linear-gradient(var(--amber), var(--amber)), linear-gradient(var(--amber), var(--amber));
+  background-size: 22px 2px, 2px 22px;
+}
+.upload.has-image .upload-thumb { background: var(--night-2); }
+.upload-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.upload:not(.has-image) .upload-thumb img { display: none; }
+.upload-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.upload-copy b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-copy small { color: var(--muted); font-size: 14px; }
+.upload-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.upload-clear { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+.upload-clear label { margin: 0; font-weight: 400; display: inline; }
+.upload-clear input { width: auto; }
+
+.profile-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.profile-form > * { grid-column: 1 / -1; }
+.profile-form > p:has(input[type="url"]) { grid-column: auto; }
+.profile-form > p:has(input[name="website_url"]) { grid-column: 1 / -1; }
+
 /* ---------- Public profile ---------- */
 .public-profile-wrap { width: var(--wrap); margin-inline: auto; padding: 32px 0 80px; }
 .public-profile-card {
@@ -327,7 +379,8 @@ span.public-profile-photo { display: grid; place-items: center; background: var(
   .hello { display: none; }
   .account { gap: 12px; }
   .button { padding: 10px 16px; }
-  .form-grid { grid-template-columns: 1fr; }
+  .form-grid, .profile-form { grid-template-columns: 1fr; }
+  .profile-form > p:has(input[type="url"]) { grid-column: 1 / -1; }
   .song-grid { grid-template-columns: repeat(2, 1fr); gap: 24px 14px; }
   .dial-band { justify-content: flex-start; }
 }
