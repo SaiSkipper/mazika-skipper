@@ -7,6 +7,7 @@ from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -232,3 +233,28 @@ class ProfileAndReviewTests(TestCase):
         response = self.client.get(reverse("song_detail", args=[self.waiting.pk]))
         self.assertEqual(response.status_code, 404)
         self.assertContains(response, "This page doesn't exist", status_code=404)
+
+
+class SeedDemoTests(TestCase):
+    @override_settings(DEBUG=True)
+    def test_fills_the_site_once(self):
+        call_command("seed_demo", stdout=io.StringIO())
+        call_command("seed_demo", stdout=io.StringIO())  # a second run adds nothing
+        self.assertEqual(Song.objects.filter(status="approved").count(), 14)
+        self.assertEqual(Song.objects.filter(status="pending").count(), 1)
+        self.assertEqual(Review.objects.count(), 11)
+        self.assertTrue(get_user_model().objects.get(username="lina").check_password("listen-to-the-story"))
+
+    @override_settings(DEBUG=True)
+    def test_leaves_existing_songs_and_accounts_alone(self):
+        rejected = Song.objects.create(title="Yellow", artist="Coldplay", status="rejected")
+        get_user_model().objects.create_user("lina", password="her-own-password")
+        call_command("seed_demo", stdout=io.StringIO())
+        rejected.refresh_from_db()
+        self.assertEqual(rejected.status, "rejected")
+        self.assertTrue(get_user_model().objects.get(username="lina").check_password("her-own-password"))
+
+    def test_refuses_to_run_in_production(self):
+        with self.assertRaises(CommandError):
+            call_command("seed_demo", stdout=io.StringIO())
+        self.assertFalse(Song.objects.exists())
