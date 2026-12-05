@@ -284,6 +284,28 @@ p { margin: 0; }
 .reviewer-profile:hover strong { text-decoration: underline; }
 .review-card p { margin-top: 10px; line-height: 1.85; }
 .empty-reviews { color: var(--muted); padding: 16px 0; }
+
+/* Replies sit under the rating they answer, one level deep. */
+.replies { margin-top: 14px; margin-inline-start: 22px; padding-inline-start: 18px; border-inline-start: 2px solid var(--line); }
+.reply { padding: 10px 0; }
+.reply + .reply { border-top: 1px solid var(--line); }
+.reply-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.reply-top strong { font-size: 15px; }
+.reply-top time { font-size: 13px; color: var(--muted); }
+.reply p { margin-top: 6px; line-height: 1.8; font-size: 15px; }
+.reply-delete { margin-top: 4px; }
+.reply-delete button, .reply-box summary {
+  background: none; border: 0; padding: 0; font: 600 14px var(--body); color: var(--muted); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 4px;
+}
+.reply-delete button:hover, .reply-box summary:hover { color: var(--ink); }
+.reply-box { margin-top: 10px; }
+.reply-box summary { list-style: none; display: inline-block; }
+.reply-box summary::-webkit-details-marker { display: none; }
+.reply-box[open] summary { color: var(--ink); }
+.reply-box form { display: grid; gap: 10px; margin-top: 10px; }
+.reply-box textarea { min-height: 72px; }
+.reply-box .button { justify-self: start; padding: 9px 18px; }
 .review-form { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px; position: sticky; top: 24px; }
 .review-form h3 { font-size: 22px; }
 .review-form > p { color: var(--muted); margin: 6px 0 20px; }

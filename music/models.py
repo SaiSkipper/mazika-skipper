@@ -137,3 +137,22 @@ class Review(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.song} ({self.rating}/5)"
+
+
+class ReviewReply(models.Model):
+    """A listener's answer to someone's rating. Replies are one level deep:
+    every reply belongs to a rating, never to another reply."""
+
+    review = models.ForeignKey(Review, on_delete=models.CASCADE, related_name="replies", verbose_name=bilingual("التقييم", "Rating"))
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="review_replies",
+                             verbose_name=bilingual("الكاتب", "Author"))
+    text = models.TextField(bilingual("الرد", "Reply"), max_length=500)
+    created_at = models.DateTimeField(bilingual("الوقت", "Posted at"), auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        verbose_name = bilingual("رد", "reply")
+        verbose_name_plural = bilingual("الردود", "replies")
+
+    def __str__(self):
+        return f"{self.user} → {self.review.user}: {self.text[:40]}"

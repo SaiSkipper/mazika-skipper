@@ -6,7 +6,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from .models import GENRE_EN, Profile, Review, Song
+from .models import GENRE_EN, Profile, Review, ReviewReply, Song
 from .text import bilingual, in_language
 
 admin.site.site_header = bilingual("إدارة مازيكا سكيبر", "Mazika Skipper admin")
@@ -137,8 +137,32 @@ class SongAdmin(admin.ModelAdmin):
         self.message_user(request, in_language(f"انرفضت {count} أغنية.", f"Rejected {count} song(s)."))
 
 
+class ReplyInline(admin.TabularInline):
+    model = ReviewReply
+    extra = 0
+    fields = ("user", "text", "created_at")
+    readonly_fields = ("user", "created_at")
+
+
+@admin.register(ReviewReply)
+class ReviewReplyAdmin(admin.ModelAdmin):
+    list_display = ("user", "replying_to", "short_text", "created_at")
+    search_fields = ("text", "user__username", "review__user__username", "review__song__title")
+    list_select_related = ("user", "review__user", "review__song")
+    readonly_fields = ("review", "user", "created_at")
+
+    @admin.display(description=bilingual("رد على", "Replying to"))
+    def replying_to(self, reply):
+        return f"{reply.review.user} ({reply.review.song.title})"
+
+    @admin.display(description=bilingual("الرد", "Reply"))
+    def short_text(self, reply):
+        return reply.text if len(reply.text) <= 80 else reply.text[:80] + "…"
+
+
 @admin.register(Review)
 class ReviewAdmin(admin.ModelAdmin):
+    inlines = (ReplyInline,)
     list_display = ("song", "user", "rating", "created_at")
     list_filter = ("rating", "created_at")
     search_fields = ("song__title", "user__username", "comment")

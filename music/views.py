@@ -1,13 +1,15 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from .forms import SongSubmissionForm, ReviewForm, RegistrationForm, ProfilePhotoForm
-from .models import Song, Profile, Review
+from .forms import SongSubmissionForm, ReviewForm, ReplyForm, RegistrationForm, ProfilePhotoForm
+from .models import Song, Profile, Review, ReviewReply
 
 SONGS_PER_PAGE = 12
 CHART_SIZE = 5
@@ -58,7 +60,8 @@ def top_chart(approved):
 
 def song_detail(request, pk):
     song = get_object_or_404(Song.objects.filter(status="approved").annotate(rating_avg=Avg("reviews__rating")), pk=pk)
-    reviews = song.reviews.select_related("user", "user__profile")
+    replies = ReviewReply.objects.select_related("user", "user__profile")
+    reviews = song.reviews.select_related("user", "user__profile").prefetch_related(Prefetch("replies", queryset=replies))
     # A listener who already rated the song sees their rating, ready to change.
     own_review = reviews.filter(user=request.user).first() if request.user.is_authenticated else None
     form = ReviewForm(instance=own_review, language=_language(request))
@@ -155,3 +158,36 @@ def add_review(request, pk):
     else:
         messages.error(request, _text(request, "ما انحفظ تقييمك. اختر تقييمًا من 1 إلى 5، وخلّي رأيك أقل من 500 حرف.", "Your rating was not saved. Choose 1 to 5 and keep your review under 500 characters."))
     return redirect("song_detail", pk=song.pk)
+
+
+def _song_anchor(song_id, anchor):
+    return redirect(f"{reverse('song_detail', args=[song_id])}#{anchor}")
+
+
+@login_required
+@require_POST
+def add_reply(request, pk):
+    review = get_object_or_404(Review, pk=pk, song__status="approved")
+    form = ReplyForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, _text(request, "ما انحفظ ردّك. اكتب ردّ أقل من 500 حرف.",
+                                      "Your reply was not saved. Write up to 500 characters."))
+        return _song_anchor(review.song_id, f"review-{review.pk}")
+    reply = form.save(commit=False)
+    reply.review, reply.user = review, request.user
+    reply.save()
+    messages.success(request, _text(request, "انحفظ ردّك.", "Your reply was posted."))
+    return _song_anchor(review.song_id, f"reply-{reply.pk}")
+
+
+@login_required
+@require_POST
+def delete_reply(request, pk):
+    reply = get_object_or_404(ReviewReply.objects.select_related("review"), pk=pk)
+    # The author can take back their reply; moderators can remove any.
+    if reply.user != request.user and not request.user.has_perm("music.delete_reviewreply"):
+        raise PermissionDenied
+    review = reply.review
+    reply.delete()
+    messages.success(request, _text(request, "انحذف الرد.", "The reply was deleted."))
+    return _song_anchor(review.song_id, f"review-{review.pk}")

@@ -1,7 +1,7 @@
 from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
-from .models import Song, GENRE_CHOICES, GENRE_EN, Review, Profile
+from .models import Song, GENRE_CHOICES, GENRE_EN, Review, ReviewReply, Profile
 
 
 def validate_uploaded_image(image):
@@ -63,6 +63,14 @@ class ReviewForm(forms.ModelForm):
             "rating": forms.Select(choices=[(i, f"{i} / 5") for i in range(5, 0, -1)]),
             "comment": forms.Textarea(attrs={"rows": 3, "placeholder": "شو رأيك بالأغنية؟"}),
         }
+
+
+class ReplyForm(forms.ModelForm):
+    """Checks a reply. The song page writes its own small form under each rating."""
+
+    class Meta:
+        model = ReviewReply
+        fields = ["text"]
 
 
 class RegistrationForm(UserCreationForm):

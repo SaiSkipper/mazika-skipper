@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from music.models import Profile, Review, Song
+from music.models import Profile, Review, ReviewReply, Song
 
 DEMO_PASSWORD = "listen-to-the-story"
 
@@ -67,6 +67,14 @@ RATINGS = [
     ("Blinding Lights", "sara", 4, "ما بتنمل."),
 ]
 
+# (song title, whose rating, who replies, reply)
+REPLIES = [
+    ("Yellow", "sara", "lina", "بس ليش 3؟ الكورس لحاله بيستاهل أكثر."),
+    ("Yellow", "sara", "sara", "حلوة، بس بحب Clocks أكثر."),
+    ("Bohemian Rhapsody", "omar", "sara", "متفقين! خصوصًا الجزء الأخير."),
+    ("نسم علينا الهوى", "omar", "lina", "جرّب تسمع ترجمتها، رح تحبها أكثر."),
+]
+
 FEATURED = "عالبال"
 # Waits for a moderator, to try the review flow in the admin.
 PENDING = ("Ya Rayah", "Rachid Taha", "روك", "omar")
@@ -112,6 +120,11 @@ class Command(BaseCommand):
             _, created = Review.objects.get_or_create(song=songs[title], user=users[username],
                                                       defaults={"rating": rating, "comment": comment})
             rated += int(created)
+
+        for title, rater, replier, text in REPLIES:
+            review = Review.objects.filter(song=songs[title], user=users[rater]).first()
+            if review:
+                ReviewReply.objects.get_or_create(review=review, user=users[replier], text=text)
 
         self.stdout.write(self.style.SUCCESS(
             f"Added {added} songs and {rated} ratings. "

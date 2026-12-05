@@ -34,12 +34,39 @@
     <section class="reviews" aria-labelledby="reviews-title">
       <h2 id="reviews-title">{% if is_ar %}آراء المستمعين{% else %}What listeners think{% endif %}{% if reviews %} <span>{{ reviews|length }}</span>{% endif %}</h2>
       {% for review in reviews %}
-      <article class="review-card{% if review == own_review %} is-own{% endif %}">
+      <article class="review-card{% if review == own_review %} is-own{% endif %}" id="review-{{ review.pk }}">
         <div class="review-top">
           <a class="reviewer-profile" href="{% url 'public_profile' review.user.username %}">{% if review.user.profile.photo %}<img class="avatar" src="{{ review.user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-placeholder" aria-hidden="true">{{ review.user.username|first|upper }}</span>{% endif %}<strong>{{ review.user.username }}</strong></a>
           <span class="stars" aria-label="{{ review.rating }} / 5">{% for _ in '12345' %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
         </div>
         {% if review.comment %}<p dir="auto">{{ review.comment }}</p>{% endif %}
+        {% with replies=review.replies.all %}
+        {% if replies or user.is_authenticated %}
+        <div class="replies">
+          {% for reply in replies %}
+          <div class="reply" id="reply-{{ reply.pk }}">
+            <div class="reply-top">
+              <a class="reviewer-profile" href="{% url 'public_profile' reply.user.username %}">{% if reply.user.profile.photo %}<img class="avatar avatar-small" src="{{ reply.user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-small avatar-placeholder" aria-hidden="true">{{ reply.user.username|first|upper }}</span>{% endif %}<strong>{{ reply.user.username }}</strong></a>
+              <time datetime="{{ reply.created_at|date:'c' }}">{% if is_ar %}قبل {{ reply.created_at|timesince }}{% else %}{{ reply.created_at|timesince }} ago{% endif %}</time>
+            </div>
+            <p dir="auto">{{ reply.text|linebreaksbr }}</p>
+            {% if reply.user == user or perms.music.delete_reviewreply %}
+            <form class="reply-delete" method="post" action="{% url 'delete_reply' reply.pk %}">{% csrf_token %}<button type="submit">{% if is_ar %}احذف الرد{% else %}Delete reply{% endif %}</button></form>
+            {% endif %}
+          </div>
+          {% endfor %}
+          {% if user.is_authenticated %}
+          <details class="reply-box">
+            <summary>{% if review.user == user %}{% if is_ar %}أضف ردًا{% else %}Add a reply{% endif %}{% elif is_ar %}ردّ على {{ review.user.username }}{% else %}Reply to {{ review.user.username }}{% endif %}</summary>
+            <form method="post" action="{% url 'add_reply' review.pk %}">{% csrf_token %}
+              <textarea name="text" rows="2" maxlength="500" required dir="auto" aria-label="{% if is_ar %}ردّك على {{ review.user.username }}{% else %}Your reply to {{ review.user.username }}{% endif %}" placeholder="{% if is_ar %}اكتب ردّك...{% else %}Write a reply...{% endif %}"></textarea>
+              <button class="button button-dark" type="submit">{% if is_ar %}انشر الرد{% else %}Post reply{% endif %}</button>
+            </form>
+          </details>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% endwith %}
       </article>
       {% empty %}
       <p class="empty-reviews">{% if is_ar %}ما في تقييمات لسا. كون أول واحد بيقيّمها.{% else %}No reviews yet. Be the first to rate it.{% endif %}</p>
@@ -57,7 +84,7 @@
       {% if user.is_authenticated %}
       <form method="post" action="{% url 'add_review' song.pk %}">{% csrf_token %}{{ form.as_p }}<button class="button button-dark full-button" type="submit">{% if own_review %}{% if is_ar %}حدّث تقييمي{% else %}Update my rating{% endif %}{% elif is_ar %}احفظ تقييمي{% else %}Save my rating{% endif %}</button></form>
       {% else %}
-      <a class="button button-dark full-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% if is_ar %}سجّل دخولك لتقيّم{% else %}Log in to rate{% endif %}</a>
+      <a class="button button-dark full-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% if is_ar %}سجّل دخولك لتقيّم وتردّ{% else %}Log in to rate and reply{% endif %}</a>
       {% endif %}
     </aside>
   </div>

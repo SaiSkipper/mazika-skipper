@@ -9,11 +9,13 @@ from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
+from django.db import connection
 from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
-from .models import Profile, Review, Song
+from .models import Profile, Review, ReviewReply, Song
 from .security import client_ip
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -243,6 +245,7 @@ class SeedDemoTests(TestCase):
         self.assertEqual(Song.objects.filter(status="approved").count(), 14)
         self.assertEqual(Song.objects.filter(status="pending").count(), 1)
         self.assertEqual(Review.objects.count(), 11)
+        self.assertEqual(ReviewReply.objects.count(), 4)
         self.assertTrue(get_user_model().objects.get(username="lina").check_password("listen-to-the-story"))
 
     @override_settings(DEBUG=True)
@@ -352,3 +355,67 @@ class ChartTests(TestCase):
         self.assertEqual(self.chart()[0], ["Pick me"])
         self.client.post(reverse("admin:music_song_review", args=[song.pk, "unpin"]))
         self.assertEqual(self.chart()[0], [])
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class ReplyTests(TestCase):
+    def setUp(self):
+        users = get_user_model().objects
+        self.rater = users.create_user("lina", password="correct-horse-battery")
+        self.replier = users.create_user("omar", password="correct-horse-battery")
+        self.song = Song.objects.create(title="Song", artist="A", status="approved")
+        self.review = Review.objects.create(song=self.song, user=self.rater, rating=4, comment="Lovely")
+        self.client.cookies["django_language"] = "en"
+
+    def reply(self, text="I agree", review=None):
+        return self.client.post(reverse("add_reply", args=[(review or self.review).pk]), {"text": text})
+
+    def test_listener_replies_and_the_reply_shows(self):
+        self.client.force_login(self.replier)
+        response = self.reply("<b>I agree</b>")
+        reply = ReviewReply.objects.get()
+        self.assertRedirects(response, reverse("song_detail", args=[self.song.pk]) + f"#reply-{reply.pk}",
+                             fetch_redirect_response=False)
+        page = self.client.get(reverse("song_detail", args=[self.song.pk]))
+        self.assertContains(page, "&lt;b&gt;I agree&lt;/b&gt;")  # shown as text, not HTML
+        self.assertContains(page, "Reply to lina")
+
+    def test_visitors_must_log_in(self):
+        response = self.reply()
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response.url)
+        self.assertFalse(ReviewReply.objects.exists())
+
+    def test_empty_or_long_replies_are_refused(self):
+        self.client.force_login(self.replier)
+        self.reply("")
+        self.reply("x" * 501)
+        self.assertFalse(ReviewReply.objects.exists())
+
+    def test_no_replies_on_unpublished_songs(self):
+        hidden = Song.objects.create(title="Hidden", artist="B", status="pending")
+        review = Review.objects.create(song=hidden, user=self.rater, rating=3)
+        self.client.force_login(self.replier)
+        self.assertEqual(self.reply(review=review).status_code, 404)
+
+    def test_only_the_author_or_a_moderator_deletes(self):
+        reply = ReviewReply.objects.create(review=self.review, user=self.replier, text="Mine")
+        url = reverse("delete_reply", args=[reply.pk])
+        self.client.force_login(self.rater)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.client.force_login(self.replier)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.post(url)
+        self.assertFalse(ReviewReply.objects.exists())
+
+    def test_song_page_query_count_does_not_grow_with_replies(self):
+        self.client.force_login(self.replier)
+        url = reverse("song_detail", args=[self.song.pk])
+        ReviewReply.objects.create(review=self.review, user=self.rater, text="First")
+        with CaptureQueriesContext(connection) as one_reply:
+            self.client.get(url)
+        for n in range(5):
+            ReviewReply.objects.create(review=self.review, user=self.rater, text=f"Reply {n}")
+        with CaptureQueriesContext(connection) as six_replies:
+            self.client.get(url)
+        self.assertEqual(len(six_replies), len(one_reply))
