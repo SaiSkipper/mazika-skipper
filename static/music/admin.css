@@ -1,0 +1,144 @@
+/* Mazika Skipper admin: Django's admin in the site's night-radio colours.
+   The header is the studio at night, amber marks the action that publishes,
+   and the dashboard opens on the requests waiting for a moderator. */
+
+:root {
+  --night: #181b36;
+  --night-2: #232748;
+  --amber: #ffb21e;
+  --amber-hover: #ffc24d;
+  --amber-ink: #2b1d00;
+  --amber-soft: #fff1cc;
+
+  --primary: var(--night-2);
+  --secondary: var(--night);
+  --accent: var(--amber);
+  --primary-fg: #fff;
+
+  --body-fg: #181a2c;
+  --body-bg: #fff;
+  --body-quiet-color: #5e6178;
+  --body-medium-color: #3a3d55;
+  --body-loud-color: #181a2c;
+
+  --header-color: #a7aacb;
+  --header-branding-color: #fff;
+  --header-bg: var(--night);
+  --header-link-color: #ecedf7;
+
+  --breadcrumbs-fg: #a7aacb;
+  --breadcrumbs-link-fg: #fff;
+  --breadcrumbs-bg: var(--night-2);
+
+  --link-fg: #3d4285;
+  --link-hover-color: #181a2c;
+  --link-selected-fg: var(--night);
+
+  --hairline-color: #e6e6ee;
+  --border-color: #d4d5e0;
+  --darkened-bg: #f4f4f8;
+  --selected-bg: #ececf3;
+  --selected-row: #fff6dc;
+
+  --message-success-bg: #e6f4ec;
+  --message-warning-bg: var(--amber-soft);
+  --message-error-bg: #fbe9e7;
+  --error-fg: #a3281a;
+
+  --button-fg: #fff;
+  --button-bg: var(--night-2);
+  --button-hover-bg: var(--night);
+  --default-button-bg: var(--amber);
+  --default-button-hover-bg: var(--amber-hover);
+  --close-button-bg: #5e6178;
+  --close-button-hover-bg: #3a3d55;
+  --delete-button-bg: #a3281a;
+  --delete-button-hover-bg: #84200f;
+  --object-tools-bg: #5e6178;
+  --object-tools-hover-bg: var(--night);
+
+  --font-family-primary: "IBM Plex Sans Arabic", system-ui, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+
+body { font-size: 0.9375rem; }
+#container * { text-transform: none; letter-spacing: normal; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+/* Header: the on-air lamp beside the name, as on the site. */
+#header { padding-block: 14px; }
+#site-name a {
+  display: inline-flex; align-items: center; gap: 12px;
+  font: 700 1.375rem/1.2 "Reem Kufi", var(--font-family-primary); color: #fff;
+}
+.on-air {
+  width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--amber);
+  box-shadow: 0 0 0 4px rgba(255, 178, 30, .18), 0 0 14px rgba(255, 178, 30, .7);
+}
+#site-name a:link, #site-name a:visited { color: #fff; }
+#user-tools { font-size: 0.875rem; }
+
+/* Headings use the site's display face. */
+#content h1, .module h2, .module caption, #changelist-filter h2, .inline-group h2 {
+  font-family: "Reem Kufi", var(--font-family-primary);
+}
+#content h1 { font-size: 1.75rem; font-weight: 700; margin-bottom: 20px; }
+.module h2, .module caption { font-size: 1rem; font-weight: 600; padding: 10px 14px; }
+.module { border-radius: 12px; overflow: hidden; }
+.module table { border-radius: 0; }
+
+/* The save button publishes the form, so it carries the amber "on air" colour. */
+.button.default, input[type=submit].default, .submit-row input.default { color: var(--amber-ink); font-weight: 600; }
+.button, input[type=submit], input[type=button], .submit-row input, a.button { border-radius: 8px; }
+
+/* Song status in the list. */
+.column-genre_label { white-space: nowrap; }
+.status-badge { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.status-badge.is-pending { background: var(--amber-soft); color: #6b4500; }
+.status-badge.is-approved { background: #e6f4ec; color: #1d5a39; }
+.status-badge.is-rejected { background: #ececf3; color: #5e6178; }
+
+.review-buttons { display: inline-flex; gap: 6px; }
+.review-button {
+  border: 1px solid var(--border-color); background: #fff; color: var(--body-fg);
+  border-radius: 8px; padding: 5px 12px; font: 600 0.8125rem var(--font-family-primary); cursor: pointer; white-space: nowrap;
+}
+.review-button:hover { border-color: var(--body-fg); }
+.review-button.is-publish { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); }
+.review-button.is-publish:hover { background: var(--amber-hover); }
+
+/* ---------- Dashboard: the review queue ---------- */
+.review-queue { margin-bottom: 32px; }
+.queue-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+.queue-head h2 {
+  margin: 0; font: 700 1.375rem/1.4 "Reem Kufi", var(--font-family-primary); color: var(--body-fg);
+  display: flex; align-items: center; gap: 10px;
+}
+.queue-count {
+  font: 700 0.875rem/1 var(--font-family-primary); background: var(--amber); color: var(--amber-ink);
+  border-radius: 999px; padding: 5px 10px;
+}
+.request {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 18px; align-items: start;
+  padding: 18px 0; border-bottom: 1px solid var(--hairline-color);
+}
+.request-cover { width: 72px; height: 72px; border-radius: 10px; overflow: hidden; background: var(--night-2); display: grid; place-items: center; }
+.request-cover img { width: 100%; height: 100%; object-fit: cover; }
+.request-initial { font: 700 1.75rem/1 "Reem Kufi", var(--font-family-primary); color: var(--amber); }
+.request-body h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+.request-body h3 a { color: var(--body-fg); }
+.request-meta { margin: 4px 0 0; color: var(--body-quiet-color); font-size: 0.875rem; }
+.request-story { margin: 10px 0 0; max-width: 70ch; line-height: 1.8; color: var(--body-medium-color); }
+.request-listen { display: inline-block; margin-top: 8px; font-size: 0.875rem; font-weight: 600; }
+.request-actions { display: flex; gap: 8px; }
+.request-actions form { margin: 0; }
+.request-actions .review-button { padding: 8px 16px; font-size: 0.875rem; }
+.queue-empty {
+  margin: 8px 0 0; padding: 20px; border-radius: 12px; background: var(--darkened-bg); color: var(--body-quiet-color);
+}
+
+@media (max-width: 767px) {
+  .request { grid-template-columns: 56px minmax(0, 1fr); }
+  .request-cover { width: 56px; height: 56px; }
+  .request-actions { grid-column: 1 / -1; }
+}

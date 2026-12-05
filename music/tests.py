@@ -5,6 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
@@ -258,3 +259,55 @@ class SeedDemoTests(TestCase):
         with self.assertRaises(CommandError):
             call_command("seed_demo", stdout=io.StringIO())
         self.assertFalse(Song.objects.exists())
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class AdminReviewTests(TestCase):
+    def setUp(self):
+        users = get_user_model().objects
+        self.moderator = users.create_superuser("mod", password="correct-horse-battery")
+        self.song = Song.objects.create(title="Waiting song", artist="A", status="pending")
+        self.client.force_login(self.moderator)
+        self.client.cookies["django_language"] = "en"
+
+    def review(self, decision, **data):
+        return self.client.post(reverse("admin:music_song_review", args=[self.song.pk, decision]), data)
+
+    def test_dashboard_lists_waiting_songs(self):
+        response = self.client.get(reverse("admin:index"))
+        self.assertContains(response, "Waiting for review")
+        self.assertContains(response, "Waiting song")
+
+    def test_publish_from_the_dashboard(self):
+        response = self.review("approve", next=reverse("admin:index"))
+        self.assertRedirects(response, reverse("admin:index"))
+        self.song.refresh_from_db()
+        self.assertEqual((self.song.status, self.song.reviewed_by), ("approved", self.moderator))
+        self.assertTrue(LogEntry.objects.filter(object_id=str(self.song.pk)).exists())
+
+    def test_reject(self):
+        self.review("reject")
+        self.song.refresh_from_db()
+        self.assertEqual(self.song.status, "rejected")
+
+    def test_outside_return_address_is_ignored(self):
+        response = self.review("approve", next="https://evil.example/")
+        self.assertRedirects(response, reverse("admin:music_song_changelist"))
+
+    def test_needs_post_and_a_known_decision(self):
+        url = reverse("admin:music_song_review", args=[self.song.pk, "approve"])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.review("delete").status_code, 403)
+        self.song.refresh_from_db()
+        self.assertEqual(self.song.status, "pending")
+
+    def test_staff_without_song_permission_cannot_review(self):
+        clerk = get_user_model().objects.create_user("clerk", password="correct-horse-battery", is_staff=True)
+        self.client.force_login(clerk)
+        self.assertEqual(self.review("approve").status_code, 403)
+        self.assertNotContains(self.client.get(reverse("admin:index")), "Waiting song")
+
+    def test_song_list_shows_status_and_buttons(self):
+        response = self.client.get(reverse("admin:music_song_changelist"))
+        self.assertContains(response, "status-badge is-pending")
+        self.assertContains(response, reverse("admin:music_song_review", args=[self.song.pk, "approve"]))
