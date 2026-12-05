@@ -1,0 +1,126 @@
+import io
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
+from PIL import Image
+
+from .models import Song
+from .security import client_ip
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+TEMP_MEDIA = tempfile.mkdtemp(prefix="mazika-test-media-")
+
+
+def png_upload(name="my holiday photo.png", size=(10, 10), mode="RGB"):
+    buffer = io.BytesIO()
+    Image.new(mode, size).save(buffer, format="PNG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
+
+
+class SettingsTests(TestCase):
+    def import_settings(self, **env):
+        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("DJANGO_")}
+        clean_env.update(env)
+        return subprocess.run(
+            [sys.executable, "-c", "import moodboard.settings as s; print(s.DEBUG, getattr(s, 'SESSION_COOKIE_SECURE', False))"],
+            cwd=BASE_DIR, env=clean_env, capture_output=True, text=True,
+        )
+
+    def test_refuses_to_start_without_secret_key_when_debug_is_off(self):
+        result = self.import_settings()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("DJANGO_SECRET_KEY must be set", result.stderr)
+
+    def test_debug_is_off_and_cookies_secure_by_default(self):
+        result = self.import_settings(DJANGO_SECRET_KEY="x" * 50)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "False True")
+
+    def test_debug_mode_runs_without_secret_key(self):
+        result = self.import_settings(DJANGO_DEBUG="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip().split()[0], "True")
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class LoginLockoutTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("sara", password="correct-horse-battery")
+
+    def login(self, password):
+        return self.client.post(reverse("login"), {"username": "sara", "password": password})
+
+    def test_locks_after_five_wrong_passwords(self):
+        for _ in range(5):
+            self.login("wrong")
+        response = self.login("correct-horse-battery")
+        self.assertEqual(response.status_code, 429)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_correct_password_still_works_before_limit(self):
+        for _ in range(3):
+            self.login("wrong")
+        response = self.login("correct-horse-battery")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session["_auth_user_id"], str(self.user.pk))
+
+    def test_registration_logs_the_new_user_in(self):
+        response = self.client.post(reverse("register"), {
+            "username": "newlistener", "password1": "tune-in-tonight-42", "password2": "tune-in-tonight-42",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("_auth_user_id", self.client.session)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class UploadTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("omar", password="correct-horse-battery")
+        self.client.force_login(self.user)
+
+    def submit(self, image):
+        return self.client.post(reverse("submit_song"), {
+            "title": "Song", "artist": "Artist", "genre": "بوب", "cover_image": image, "description": "",
+        })
+
+    def test_uploaded_image_gets_a_random_name(self):
+        response = self.submit(png_upload())
+        self.assertEqual(response.status_code, 302)
+        name = Song.objects.get().cover_image.name
+        self.assertNotIn("holiday", name)
+        self.assertRegex(name, r"^song_covers/\d{4}/\d{2}/[0-9a-f]{32}\.png$")
+
+    @override_settings(MAX_IMAGE_PIXELS=100)
+    def test_rejects_images_with_huge_dimensions(self):
+        response = self.submit(png_upload(size=(20, 20)))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Song.objects.exists())
+
+    def test_rejects_oversized_request_before_reading_it(self):
+        response = self.client.post(reverse("submit_song"), data=b"", content_type="application/octet-stream",
+                                    CONTENT_LENGTH=str(11 * 1024 * 1024))
+        self.assertEqual(response.status_code, 413)
+
+
+class ClientIpTests(TestCase):
+    def request(self, forwarded=None):
+        extra = {"REMOTE_ADDR": "10.0.0.1"}
+        if forwarded:
+            extra["HTTP_X_FORWARDED_FOR"] = forwarded
+        return RequestFactory().get("/", **extra)
+
+    @override_settings(PROXY_COUNT=0)
+    def test_ignores_forwarded_header_without_proxy(self):
+        self.assertEqual(client_ip(self.request("6.6.6.6")), "10.0.0.1")
+
+    @override_settings(PROXY_COUNT=1)
+    def test_uses_address_seen_by_trusted_proxy(self):
+        # The visitor forged "6.6.6.6"; the proxy appended the real address.
+        self.assertEqual(client_ip(self.request("6.6.6.6, 203.0.113.7")), "203.0.113.7")

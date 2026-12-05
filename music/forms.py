@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 from .models import Song, GENRE_CHOICES, Review, Profile
 
@@ -16,6 +17,20 @@ GENRE_EN = {
     "إلكتروني": "Electronic",
     "متنوع": "Other",
 }
+
+
+def validate_uploaded_image(image):
+    """Size and dimension limits shared by every image upload."""
+    if not image:
+        return image
+    if image.size > settings.MAX_IMAGE_UPLOAD_BYTES:
+        raise forms.ValidationError("حجم الصورة يجب أن يكون أقل من 8 ميغابايت.")
+    # Set by ImageField when it has just checked a new upload; absent for an
+    # unchanged existing file.
+    pil_image = getattr(image, "image", None)
+    if pil_image is not None and pil_image.width * pil_image.height > settings.MAX_IMAGE_PIXELS:
+        raise forms.ValidationError("أبعاد الصورة كبيرة جدًا.")
+    return image
 
 
 class SongSubmissionForm(forms.ModelForm):
@@ -46,9 +61,7 @@ class SongSubmissionForm(forms.ModelForm):
 
     def clean_cover_image(self):
         image = self.cleaned_data.get("cover_image")
-        if image and image.size > 8 * 1024 * 1024:
-            raise forms.ValidationError("حجم الصورة يجب أن يكون أقل من 8 ميغابايت.")
-        return image
+        return validate_uploaded_image(image)
 
 
 class ReviewForm(forms.ModelForm):
@@ -77,9 +90,7 @@ class RegistrationForm(UserCreationForm):
 
     def clean_photo(self):
         photo = self.cleaned_data.get("photo")
-        if photo and photo.size > 8 * 1024 * 1024:
-            raise forms.ValidationError("حجم الصورة يجب أن يكون أقل من 8 ميغابايت.")
-        return photo
+        return validate_uploaded_image(photo)
 
 
 class ProfilePhotoForm(forms.ModelForm):
@@ -113,9 +124,7 @@ class ProfilePhotoForm(forms.ModelForm):
 
     def clean_photo(self):
         photo = self.cleaned_data.get("photo")
-        if photo and photo.size > 8 * 1024 * 1024:
-            raise forms.ValidationError("حجم الصورة يجب أن يكون أقل من 8 ميغابايت.")
-        return photo
+        return validate_uploaded_image(photo)
 
     def save(self, commit=True):
         old_photo = self.instance.photo
