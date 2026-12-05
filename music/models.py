@@ -30,6 +30,11 @@ def song_cover_path(instance, filename):
 
 class Profile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
+    display_name = models.CharField(
+        bilingual("الاسم الظاهر", "Display name"), max_length=40, blank=True,
+        help_text=bilingual("الاسم اللي بيشوفه الناس. إذا تركته فاضي بيظهر اسم المستخدم.",
+                            "The name people see. Leave it empty to show your username."),
+    )
     photo = models.ImageField("الصورة الشخصية", upload_to=profile_photo_path, blank=True)
     bio = models.TextField("نبذة عني", max_length=500, blank=True)
     instagram_url = models.URLField("Instagram", blank=True)
@@ -43,7 +48,7 @@ class Profile(models.Model):
         verbose_name_plural = "الملفات الشخصية"
 
     def __str__(self):
-        return f"صورة {self.user.username}"
+        return self.display_name or self.user.username
 
 
 GENRE_CHOICES = [

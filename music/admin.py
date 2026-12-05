@@ -171,8 +171,8 @@ class ReviewAdmin(admin.ModelAdmin):
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    list_display = ("user", "has_photo")
-    search_fields = ("user__username", "bio")
+    list_display = ("user", "display_name", "has_photo")
+    search_fields = ("user__username", "display_name", "bio")
 
     @admin.display(boolean=True, description=bilingual("صورة", "Photo"))
     def has_photo(self, profile):

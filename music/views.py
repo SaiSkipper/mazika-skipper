@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from .forms import SongSubmissionForm, ReviewForm, CommentForm, ReplyForm, RegistrationForm, ProfilePhotoForm
+from .forms import SongSubmissionForm, ReviewForm, CommentForm, ReplyForm, RegistrationForm, ProfilePhotoForm, UsernameForm
 from .mentions import find_accounts, mentioned_names
 from .models import Song, Profile, Review, ReviewReply
 
@@ -97,15 +97,21 @@ def register(request):
 @login_required
 def profile_photo(request):
     profile, _ = Profile.objects.get_or_create(user=request.user)
+    language = _language(request)
     if request.method == "POST":
-        form = ProfilePhotoForm(request.POST, request.FILES, instance=profile, language=_language(request))
-        if form.is_valid():
+        name_form = UsernameForm(request.POST, instance=request.user, language=language)
+        form = ProfilePhotoForm(request.POST, request.FILES, instance=profile, language=language)
+        if name_form.is_valid() and form.is_valid():
+            name_form.save()
             form.save()
             messages.success(request, _text(request, "انحفظ ملفك الشخصي.", "Your profile was saved."))
             return redirect("public_profile", username=request.user.username)
+        # A rejected username must not change the name in the header while the form is shown again.
+        request.user.refresh_from_db(fields=["username"])
     else:
-        form = ProfilePhotoForm(instance=profile, language=_language(request))
-    return render(request, "music/profile_photo.html", {"form": form, "profile": profile})
+        name_form = UsernameForm(instance=request.user, language=language)
+        form = ProfilePhotoForm(instance=profile, language=language)
+    return render(request, "music/profile_photo.html", {"name_form": name_form, "form": form, "profile": profile})
 
 
 def public_profile(request, username):

@@ -14,10 +14,11 @@ from music.models import Profile, Review, ReviewReply, Song
 
 DEMO_PASSWORD = "listen-to-the-story"
 
+# username: (display name, bio)
 LISTENERS = {
-    "lina": "بحب الطرب القديم وأغاني الصبح مع القهوة.",
-    "omar": "Jazz on weekdays, rock on weekends.",
-    "sara": "بجمع أغاني الإندي العربي من أيام الجامعة.",
+    "lina": ("لينا", "بحب الطرب القديم وأغاني الصبح مع القهوة."),
+    "omar": ("Omar K.", "Jazz on weekdays, rock on weekends."),
+    "sara": ("سارة", "بجمع أغاني الإندي العربي من أيام الجامعة."),
 }
 
 # (title, artist, year, genre, shared by, story)
@@ -99,12 +100,15 @@ class Command(BaseCommand):
             raise CommandError("seed_demo is for development. Set DJANGO_DEBUG=1, or pass --force.")
 
         users = {}
-        for username, bio in LISTENERS.items():
+        for username, (display_name, bio) in LISTENERS.items():
             user, created = get_user_model().objects.get_or_create(username=username)
             if created:
                 user.set_password(DEMO_PASSWORD)
                 user.save()
-            Profile.objects.get_or_create(user=user, defaults={"bio": bio})
+            profile, _ = Profile.objects.get_or_create(user=user, defaults={"bio": bio})
+            if not profile.display_name:
+                profile.display_name = display_name
+                profile.save(update_fields=["display_name"])
             users[username] = user
 
         songs, added = {}, 0
