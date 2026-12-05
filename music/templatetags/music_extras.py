@@ -28,3 +28,21 @@ def with_mentions(text, known_names):
     from music.mentions import render_with_mentions
 
     return render_with_mentions(text, known_names or {})
+
+
+@register.filter
+def shown_name(user):
+    """The name a listener chose to show, or their username."""
+    from django.core.exceptions import ObjectDoesNotExist
+
+    try:
+        name = user.profile.display_name
+    except ObjectDoesNotExist:
+        name = ""
+    return name or user.username
+
+
+@register.filter
+def has_display_name(user):
+    """True when the shown name is not the username, so the @username is worth showing beside it."""
+    return shown_name(user) != user.username

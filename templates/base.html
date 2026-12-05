@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static music_extras %}<!doctype html>
 <html lang="{% if is_ar %}ar{% else %}en{% endif %}" dir="{% if is_ar %}rtl{% else %}ltr{% endif %}">
 <head>
   <meta charset="utf-8">
@@ -11,7 +11,7 @@
   <title>{% block title %}{% if is_ar %}مازيكا سكيبر — اكتشف أغنيتك القادمة{% else %}Mazika Skipper — Find your next song{% endif %}{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'music/style.css' %}?v=18">
+  <link rel="stylesheet" href="{% static 'music/style.css' %}?v=19">
 </head>
 <body>
 <a class="skip-link" href="#main">{% if is_ar %}تخطَّ إلى المحتوى{% else %}Skip to content{% endif %}</a>
@@ -21,7 +21,7 @@
     <nav class="account" aria-label="{% if is_ar %}الحساب{% else %}Account{% endif %}">
       <form class="language-switch" action="{% url 'set_language' %}" method="post">{% csrf_token %}<input name="next" type="hidden" value="{{ request.get_full_path }}"><input name="language" type="hidden" value="{% if is_ar %}en{% else %}ar{% endif %}"><button type="submit" lang="{% if is_ar %}en{% else %}ar{% endif %}" aria-label="{% if is_ar %}English{% else %}العربية{% endif %}">{% if is_ar %}EN{% else %}عربي{% endif %}</button></form>
       {% if user.is_authenticated %}
-        <a class="account-profile" href="{% url 'public_profile' user.username %}" title="{% if is_ar %}ملفك الشخصي{% else %}Your profile{% endif %}">{% if user.profile.photo %}<img class="avatar avatar-small" src="{{ user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-small avatar-placeholder" aria-hidden="true">{{ user.username|first|upper }}</span>{% endif %}<span class="hello">{{ user.username }}</span></a>
+        <a class="account-profile" href="{% url 'public_profile' user.username %}" title="{% if is_ar %}ملفك الشخصي{% else %}Your profile{% endif %}">{% if user.profile.photo %}<img class="avatar avatar-small" src="{{ user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-small avatar-placeholder" aria-hidden="true">{{ user|shown_name|first|upper }}</span>{% endif %}<span class="hello" dir="auto">{{ user|shown_name }}</span></a>
         <a class="nav-link" href="{% url 'profile_photo' %}">{% if is_ar %}تعديل الملف{% else %}Edit profile{% endif %}</a>
         <form class="logout-form" action="{% url 'logout' %}" method="post">{% csrf_token %}<button class="nav-link" type="submit">{% if is_ar %}خروج{% else %}Log out{% endif %}</button></form>
         <a class="button button-accent" href="{% url 'submit_song' %}">{% if is_ar %}أضف أغنية{% else %}Submit a song{% endif %}</a>

@@ -435,3 +435,8 @@ span.public-profile-photo { display: grid; place-items: center; background: var(
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* The @username beside a chosen display name. */
+.handle { color: var(--muted); font-size: 14px; font-weight: 400; unicode-bidi: isolate; }
+.reviewer-profile .handle { margin-inline-start: -4px; }
+.public-profile-info .handle { margin-top: 2px; font-size: 15px; }

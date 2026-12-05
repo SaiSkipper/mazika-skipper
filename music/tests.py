@@ -548,3 +548,70 @@ class UsernameTests(TestCase):
             accounts = find_accounts({"SARA", "omar.k", "ghost"})
         self.assertEqual(accounts, {"sara": "sara", "omar.k": "Omar.K"})
         self.assertEqual(find_accounts(set()), {})
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class DisplayNameTests(TestCase):
+    def setUp(self):
+        users = get_user_model().objects
+        self.sara = users.create_user("sara", password="correct-horse-battery")
+        self.omar = users.create_user("omar", password="correct-horse-battery")
+        self.client.cookies["django_language"] = "en"
+        self.client.force_login(self.sara)
+
+    def save_profile(self, **fields):
+        return self.client.post(reverse("profile_photo"), {"username": "sara", "display_name": "", "bio": "", **fields})
+
+    def test_display_name_shows_with_the_username_beside_it(self):
+        Profile.objects.create(user=self.sara, display_name="سارة")
+        song = Song.objects.create(title="Song", artist="A", status="approved", submitted_by=self.sara)
+        Review.objects.create(song=song, user=self.sara, rating=5)
+        page = self.client.get(reverse("song_detail", args=[song.pk]))
+        self.assertContains(page, '<strong dir="auto">سارة</strong><span class="handle" dir="ltr">@sara</span>', html=False)
+        profile = self.client.get(reverse("public_profile", args=["sara"]))
+        self.assertContains(profile, '<h1 dir="auto">سارة</h1>')
+        self.assertContains(profile, "@sara")
+
+    def test_without_a_display_name_the_username_is_shown_once(self):
+        song = Song.objects.create(title="Song", artist="A", status="approved")
+        Review.objects.create(song=song, user=self.omar, rating=4)
+        page = self.client.get(reverse("song_detail", args=[song.pk]))
+        self.assertContains(page, '<strong dir="auto">omar</strong>')
+        self.assertNotContains(page, "@omar</span>")
+
+    def test_saving_a_display_name(self):
+        response = self.save_profile(display_name="  Sara M.  ")
+        self.assertRedirects(response, reverse("public_profile", args=["sara"]))
+        self.assertEqual(Profile.objects.get(user=self.sara).display_name, "Sara M.")
+
+    def test_changing_to_a_free_username(self):
+        response = self.save_profile(username="sara_m")
+        self.assertRedirects(response, reverse("public_profile", args=["sara_m"]))
+        self.sara.refresh_from_db()
+        self.assertEqual(self.sara.username, "sara_m")
+        self.assertEqual(self.client.get(reverse("public_profile", args=["sara"])).status_code, 404)
+
+    def test_a_username_someone_has_is_refused_in_any_letter_case(self):
+        for taken in ("omar", "OMAR"):
+            response = self.save_profile(username=taken, display_name="New name")
+            self.assertContains(response, "That username is taken")
+            # The header keeps the real name while the form is shown again.
+            self.assertContains(response, '<span class="hello" dir="auto">sara</span>')
+        self.sara.refresh_from_db()
+        self.assertEqual(self.sara.username, "sara")
+        self.assertFalse(Profile.objects.filter(user=self.sara).exclude(display_name="").exists())
+
+    def test_changing_only_the_letter_case_of_your_own_name(self):
+        self.assertRedirects(self.save_profile(username="Sara"), reverse("public_profile", args=["Sara"]))
+
+    def test_usernames_cannot_contain_an_at_sign(self):
+        self.assertContains(self.save_profile(username="sa@ra"), "can&#x27;t contain @")
+        form = RegistrationForm(data={"username": "a@b", "password1": "a-long-passphrase-42",
+                                      "password2": "a-long-passphrase-42"}, language="en")
+        self.assertFalse(form.is_valid())
+
+    def test_logged_out_visitors_cannot_rename(self):
+        self.client.logout()
+        self.client.post(reverse("profile_photo"), {"username": "hacked"})
+        self.sara.refresh_from_db()
+        self.assertEqual(self.sara.username, "sara")

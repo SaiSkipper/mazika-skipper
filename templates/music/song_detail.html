@@ -14,7 +14,7 @@
       <p class="detail-artist"><bdi>{{ song.artist }}</bdi>{% if song.year %}{% if is_ar %}، {% else %}, {% endif %}{{ song.year }}{% endif %}</p>
       <div class="detail-facts">
         <span class="detail-rating"><b>★ {% if song.rating_avg %}{{ song.rating_avg|floatformat:1 }}{% else %}—{% endif %}</b> {% if is_ar %}تقييم المستمعين{% else %}listener rating{% endif %}</span>
-        {% if song.submitted_by %}<span class="story-author">{% if is_ar %}شاركها{% else %}Shared by{% endif %} <a href="{% url 'public_profile' song.submitted_by.username %}">{{ song.submitted_by.username }}</a></span>{% endif %}
+        {% if song.submitted_by %}<span class="story-author">{% if is_ar %}شاركها{% else %}Shared by{% endif %} <a href="{% url 'public_profile' song.submitted_by.username %}" dir="auto">{{ song.submitted_by|shown_name }}</a></span>{% endif %}
       </div>
       {% if song.song_url %}
       <a class="button button-accent listen" href="{{ song.song_url }}" target="_blank" rel="noopener noreferrer">{% if is_ar %}استمع للأغنية{% else %}Listen to the song{% endif %}</a>
@@ -25,7 +25,7 @@
   </div>
 
   <figure class="story" data-expandable-description>
-    <figcaption>{% if is_ar %}الحكاية{% else %}The story{% endif %}{% if song.submitted_by %} <span>{% if is_ar %}بقلم{% else %}by{% endif %} {{ song.submitted_by.username }}</span>{% endif %}</figcaption>
+    <figcaption>{% if is_ar %}الحكاية{% else %}The story{% endif %}{% if song.submitted_by %} <span>{% if is_ar %}بقلم{% else %}by{% endif %} <bdi>{{ song.submitted_by|shown_name }}</bdi></span>{% endif %}</figcaption>
     <blockquote><p dir="auto">{% if song.description %}{{ song.description|linebreaksbr }}{% elif is_ar %}ما انضافت حكاية لهالأغنية لسا.{% else %}No story has been added for this song yet.{% endif %}</p></blockquote>
     <button class="description-toggle" type="button" aria-expanded="false" hidden>{% if is_ar %}اقرأ المزيد{% else %}Read more{% endif %}</button>
   </figure>
@@ -42,7 +42,7 @@
       {% for review in reviews %}
       <article class="review-card{% if review == own_review %} is-own{% endif %}{% if review.is_comment %} is-comment{% endif %}" id="review-{{ review.pk }}">
         <div class="review-top">
-          <a class="reviewer-profile" href="{% url 'public_profile' review.user.username %}">{% if review.user.profile.photo %}<img class="avatar" src="{{ review.user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-placeholder" aria-hidden="true">{{ review.user.username|first|upper }}</span>{% endif %}<strong>{{ review.user.username }}</strong></a>
+          <a class="reviewer-profile" href="{% url 'public_profile' review.user.username %}">{% if review.user.profile.photo %}<img class="avatar" src="{{ review.user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-placeholder" aria-hidden="true">{{ review.user|shown_name|first|upper }}</span>{% endif %}<strong dir="auto">{{ review.user|shown_name }}</strong>{% if review.user|has_display_name %}<span class="handle" dir="ltr">@{{ review.user.username }}</span>{% endif %}</a>
           {% if review.rating %}<span class="stars" aria-label="{{ review.rating }} / 5">{% for _ in '12345' %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
           {% else %}<time datetime="{{ review.created_at|date:'c' }}">{{ review.created_at|ago:LANGUAGE_CODE }}</time>{% endif %}
         </div>
@@ -56,7 +56,7 @@
           {% for reply in replies %}
           <div class="reply{% if forloop.counter > 3 %} is-extra{% endif %}" id="reply-{{ reply.pk }}">
             <div class="reply-top">
-              <a class="reviewer-profile" href="{% url 'public_profile' reply.user.username %}">{% if reply.user.profile.photo %}<img class="avatar avatar-small" src="{{ reply.user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-small avatar-placeholder" aria-hidden="true">{{ reply.user.username|first|upper }}</span>{% endif %}<strong>{{ reply.user.username }}</strong></a>
+              <a class="reviewer-profile" href="{% url 'public_profile' reply.user.username %}">{% if reply.user.profile.photo %}<img class="avatar avatar-small" src="{{ reply.user.profile.photo.url }}" alt="">{% else %}<span class="avatar avatar-small avatar-placeholder" aria-hidden="true">{{ reply.user|shown_name|first|upper }}</span>{% endif %}<strong dir="auto">{{ reply.user|shown_name }}</strong>{% if reply.user|has_display_name %}<span class="handle" dir="ltr">@{{ reply.user.username }}</span>{% endif %}</a>
               <time datetime="{{ reply.created_at|date:'c' }}">{{ reply.created_at|ago:LANGUAGE_CODE }}</time>
             </div>
             <p dir="auto">{{ reply.text|with_mentions:known_names }}</p>
@@ -73,10 +73,10 @@
           {% endwith %}{% endif %}
           {% if user.is_authenticated %}
           <details class="reply-box" data-reply-box>
-            <summary>{% if review.user == user %}{% if is_ar %}أضف ردًا{% else %}Add a reply{% endif %}{% elif is_ar %}ردّ على {{ review.user.username }}{% else %}Reply to {{ review.user.username }}{% endif %}</summary>
+            <summary>{% if review.user == user %}{% if is_ar %}أضف ردًا{% else %}Add a reply{% endif %}{% elif is_ar %}ردّ على <bdi>{{ review.user|shown_name }}</bdi>{% else %}Reply to <bdi>{{ review.user|shown_name }}</bdi>{% endif %}</summary>
             <form method="post" action="{% url 'add_reply' review.pk %}">{% csrf_token %}
               <p class="reply-hint">{% if is_ar %}اكتب @ واسم الشخص عشان تمنشنه.{% else %}Type @ and a name to mention someone.{% endif %}</p>
-              <textarea name="text" rows="2" maxlength="500" required dir="auto" aria-label="{% if is_ar %}ردّك على {{ review.user.username }}{% else %}Your reply to {{ review.user.username }}{% endif %}" placeholder="{% if is_ar %}اكتب ردّك...{% else %}Write a reply...{% endif %}"></textarea>
+              <textarea name="text" rows="2" maxlength="500" required dir="auto" aria-label="{% if is_ar %}ردّك على {{ review.user|shown_name }}{% else %}Your reply to {{ review.user|shown_name }}{% endif %}" placeholder="{% if is_ar %}اكتب ردّك...{% else %}Write a reply...{% endif %}"></textarea>
               <button class="button button-dark" type="submit">{% if is_ar %}انشر الرد{% else %}Post reply{% endif %}</button>
             </form>
           </details>

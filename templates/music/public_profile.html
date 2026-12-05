@@ -1,16 +1,18 @@
 {% extends 'base.html' %}
-{% block title %}{{ profile_user.username }} — {% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}{% endblock %}
-{% block description %}{% if profile.bio %}{{ profile.bio|truncatewords:30 }}{% elif is_ar %}الأغاني اللي شاركها {{ profile_user.username }} على مازيكا سكيبر.{% else %}Songs shared by {{ profile_user.username }} on Mazika Skipper.{% endif %}{% endblock %}
+{% load music_extras %}
+{% block title %}{{ profile_user|shown_name }} — {% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}{% endblock %}
+{% block description %}{% if profile.bio %}{{ profile.bio|truncatewords:30 }}{% elif is_ar %}الأغاني اللي شاركها {{ profile_user|shown_name }} على مازيكا سكيبر.{% else %}Songs shared by {{ profile_user|shown_name }} on Mazika Skipper.{% endif %}{% endblock %}
 {% block content %}
 <section class="public-profile-wrap">
   <a class="back-link" href="{% url 'home' %}">{% if is_ar %}رجوع لكل الأغاني{% else %}Back to all songs{% endif %}</a>
 
   <header class="public-profile-card">
-    {% if profile.photo %}<img class="public-profile-photo" src="{{ profile.photo.url }}" alt="">{% else %}<span class="public-profile-photo avatar-placeholder" aria-hidden="true">{{ profile_user.username|first|upper }}</span>{% endif %}
+    {% if profile.photo %}<img class="public-profile-photo" src="{{ profile.photo.url }}" alt="">{% else %}<span class="public-profile-photo avatar-placeholder" aria-hidden="true">{{ profile_user|shown_name|first|upper }}</span>{% endif %}
     <div class="public-profile-info">
-      <h1>{{ profile_user.username }}</h1>
+      <h1 dir="auto">{{ profile_user|shown_name }}</h1>
+      <p class="handle" dir="ltr">@{{ profile_user.username }}</p>
       {% if profile.bio %}<p dir="auto">{{ profile.bio|linebreaksbr }}</p>{% elif is_owner %}<p class="muted">{% if is_ar %}لسا ما كتبت نبذة عنك.{% else %}You haven't written a bio yet.{% endif %}</p>{% endif %}
-      {% if social_links %}<nav class="social-links" aria-label="{% if is_ar %}حسابات {{ profile_user.username }}{% else %}{{ profile_user.username }}'s accounts{% endif %}">{% for label, url in social_links %}<a class="button button-quiet" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>{% endfor %}</nav>{% endif %}
+      {% if social_links %}<nav class="social-links" aria-label="{% if is_ar %}حسابات {{ profile_user|shown_name }}{% else %}{{ profile_user|shown_name }}'s accounts{% endif %}">{% for label, url in social_links %}<a class="button button-quiet" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>{% endfor %}</nav>{% endif %}
     </div>
     {% if is_owner %}<a class="button button-dark profile-edit-button" href="{% url 'profile_photo' %}">{% if is_ar %}تعديل الملف{% else %}Edit profile{% endif %}</a>{% endif %}
   </header>

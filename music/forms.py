@@ -1,6 +1,7 @@
 from django import forms
 from django.conf import settings
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import UserCreationForm, UsernameField
 from .models import Song, GENRE_CHOICES, GENRE_EN, Review, ReviewReply, Profile
 
 
@@ -86,17 +87,57 @@ class ReplyForm(forms.ModelForm):
         fields = ["text"]
 
 
+def check_username(username, english, exclude_pk=None):
+    """Rules every username follows, on sign-up and when it is changed.
+
+    "@" starts a mention, so it is not allowed inside a name, and names are
+    unique regardless of letter case so that "@Sara" can only mean one person."""
+    if "@" in username:
+        raise forms.ValidationError("A username can't contain @." if english else "اسم المستخدم ما بصير يكون فيه @.")
+    taken = get_user_model().objects.filter(username__iexact=username).exclude(pk=exclude_pk)
+    if taken.exists():
+        raise forms.ValidationError("That username is taken. Try another." if english
+                                    else "اسم المستخدم هاد مأخوذ، جرّب اسم ثاني.")
+    return username
+
+
 class RegistrationForm(UserCreationForm):
     photo = forms.ImageField(required=False, label="الصورة الشخصية", widget=forms.ClearableFileInput(attrs={"accept": "image/*"}))
 
     def __init__(self, *args, language="ar", **kwargs):
         super().__init__(*args, **kwargs)
-        if str(language).startswith("en"):
+        self.english = str(language).startswith("en")
+        if self.english:
             self.fields["photo"].label = "Profile photo (optional)"
+
+    def clean_username(self):
+        username = super().clean_username()  # None when Django has already found the name taken
+        return check_username(username, self.english) if username else username
 
     def clean_photo(self):
         photo = self.cleaned_data.get("photo")
         return validate_uploaded_image(photo)
+
+
+class UsernameForm(forms.ModelForm):
+    """Change your username, if nobody else has it."""
+
+    class Meta:
+        model = get_user_model()
+        fields = ["username"]
+        field_classes = {"username": UsernameField}
+
+    def __init__(self, *args, language="ar", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.english = str(language).startswith("en")
+        field = self.fields["username"]
+        field.label = "Username" if self.english else "اسم المستخدم"
+        field.help_text = ("Letters, digits and . + - _ only. Your profile link and @mentions use it."
+                           if self.english else "حروف وأرقام و . + - _ بس. رابط صفحتك والمنشن بيستخدموه.")
+        field.widget.attrs.update({"dir": "ltr", "autocomplete": "username"})
+
+    def clean_username(self):
+        return check_username(self.cleaned_data["username"], self.english, exclude_pk=self.instance.pk)
 
 
 class ProfilePhotoForm(forms.ModelForm):
@@ -112,13 +153,18 @@ class ProfilePhotoForm(forms.ModelForm):
             self.fields["bio"].label = "About me"
             self.fields["bio"].widget.attrs["placeholder"] = "Write a short introduction..."
             self.fields["website_url"].label = "Website"
+            self.fields["display_name"].label = "Display name"
+            self.fields["display_name"].help_text = "The name people see. Leave it empty to show your username."
         else:
+            self.fields["display_name"].label = "الاسم الظاهر"
+            self.fields["display_name"].help_text = "الاسم اللي بيشوفه الناس. إذا تركته فاضي بيظهر اسم المستخدم."
             self.fields["photo"].widget.clear_checkbox_label = "حذف الصورة"
 
     class Meta:
         model = Profile
-        fields = ["photo", "bio", "instagram_url", "tiktok_url", "youtube_url", "x_url", "website_url"]
+        fields = ["display_name", "photo", "bio", "instagram_url", "tiktok_url", "youtube_url", "x_url", "website_url"]
         widgets = {
+            "display_name": forms.TextInput(attrs={"dir": "auto", "autocomplete": "nickname"}),
             "photo": forms.ClearableFileInput(attrs={"accept": "image/*"}),
             "bio": forms.Textarea(attrs={"rows": 4}),
             "instagram_url": forms.URLInput(),
