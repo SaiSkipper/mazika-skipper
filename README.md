@@ -1,43 +1,73 @@
-# مازيكا سكيبر | Mazika Skipper
+# Mazika Skipper | مازيكا سكيبر
 
-مازيكا سكيبر مساحة لمشاركة الأغاني وحكايات الناس عنها. يرسل العضو طلبًا مع اسم الأغنية والفنان والنوع والصورة وكلامه عنها. لا تظهر الأغنية على الموقع إلا بعد موافقة مشرف.
+A bilingual (Arabic / English) Django site where listeners share songs they love together with the story behind them. Every submission waits for a moderator before it goes public; approved songs can be browsed by genre, searched, and rated.
 
-## طريقة العمل
+![Home page](docs/screenshots/home.png)
 
-1. ينشئ المستمع حسابًا ثم يختار **أضف أغنية**.
-2. يكتب اسم الأغنية والفنان وسنة الإصدار والنوع، ويرفع صورة ويشارك حكايته عنها.
-3. يبقى الطلب بانتظار الموافقة ولا يظهر للعامة.
-4. يراجع المشرف الطلب من Django Admin ويوافق عليه أو يرفضه.
-5. تظهر الأغاني المقبولة في الصفحة الرئيسية مقسمة حسب النوع الموسيقي.
-6. يستطيع المستمعون تقييم الأغاني وكتابة آرائهم.
+## Features
 
-## منح صلاحية المراجعة لشخص آخر
+- **Song submissions with moderation**: members submit a song with its artist, year, genre, cover image and story. It stays private until a moderator approves it in the Django admin. Members can follow the status of their requests on their profile.
+- **Browse, search and filter**: genre tabs with song counts, search by title, artist or genre, and paged results.
+- **Ratings and reviews**: one rating per listener per song (1 to 5 with an optional comment), which they can update later. Each song shows its average rating.
+- **Profiles**: photo, bio and social links, the songs a member shared, and their recent ratings.
+- **Arabic and English**: a full right-to-left and left-to-right layout, switchable from any page, with mixed-direction text handled correctly.
+- **Accessible, responsive design**: keyboard focus styles, a skip link, reduced-motion support, and layouts from phone to desktop.
 
-من لوحة الإدارة، فعّل للمستخدم **Staff status** ثم امنحه صلاحيات **Music → song → Can view song** و **Can change song**. يمكن وضع الصلاحيات في مجموعة مثل “Song Moderators”. لا تمنحه **Superuser status** إلا إذا احتاج إلى كامل الصلاحيات.
+![Song page](docs/screenshots/song.png)
 
-## المزايا والتقنيات
+## Security
 
-- طلبات مشاركة أغاني مع الصور والنصوص.
-- موافقة المشرف قبل النشر، مع تسجيل حالة الطلب ومراجعته.
-- بحث وتصنيف حسب نوع الموسيقى.
-- تقييمات وآراء المستمعين.
-- واجهة عربية وإنجليزية مع اتجاه RTL/LTR.
-- Django · Python · SQLite · Pillow · HTML · CSS.
+- Settings come from environment variables. Debug mode is off unless enabled, and production refuses to start without a secret key.
+- Login is locked for an hour after 5 failed attempts for the same account and IP ([django-axes](https://github.com/jazzband/django-axes)). The client IP is read safely behind a configurable number of proxies.
+- Uploads are stored under random names, limited in file size and pixel count (this blocks decompression bombs), and oversized requests are rejected before they are read.
+- HTTPS-only cookies, HSTS, `X-Frame-Options: DENY`, no MIME sniffing and a strict referrer policy in production.
 
-## الإعدادات والأمان
+## Tech stack
 
-يقرأ المشروع إعداداته من متغيرات البيئة:
+Python · Django 5.2 · SQLite · Pillow · django-axes · HTML · CSS · vanilla JavaScript
 
-| المتغير | الاستخدام |
+## Running it locally
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+set DJANGO_DEBUG=1              # macOS/Linux: export DJANGO_DEBUG=1
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+Then open http://127.0.0.1:8000. Approve submitted songs from http://127.0.0.1:8000/admin.
+
+Run the tests with `python manage.py test music`. Set `DJANGO_SECRET_KEY` to any value, or `DJANGO_DEBUG=1`.
+
+## Deployment settings
+
+| Variable | Purpose |
 | --- | --- |
-| `DJANGO_DEBUG=1` | للتطوير المحلي فقط. بدونه يعمل الموقع بوضع الإنتاج. |
-| `DJANGO_SECRET_KEY` | مطلوب في الإنتاج، ولا يعمل الموقع بدونه. |
-| `DJANGO_ALLOWED_HOSTS` | أسماء النطاقات مفصولة بفواصل، مثل `example.com,www.example.com`. |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | مثل `https://example.com`. |
-| `DJANGO_BEHIND_HTTPS_PROXY=1` | إذا كان HTTPS ينتهي عند خادم وسيط (nginx أو منصة استضافة). |
-| `DJANGO_PROXY_COUNT` | عدد الخوادم الوسيطة أمام Django، ليُقرأ عنوان IP الحقيقي للزائر. |
+| `DJANGO_DEBUG=1` | Local development only. Without it the site runs in production mode. |
+| `DJANGO_SECRET_KEY` | Required in production. |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated host names, e.g. `example.com,www.example.com`. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | e.g. `https://example.com`. |
+| `DJANGO_BEHIND_HTTPS_PROXY=1` | When HTTPS ends at a proxy (nginx or a hosting platform). |
+| `DJANGO_PROXY_COUNT` | Number of proxies in front of Django, so the visitor's real IP is used. |
 
-- يُقفل تسجيل الدخول لمدة ساعة بعد 5 محاولات خاطئة لنفس الحساب من نفس العنوان (django-axes). لفك القفل: `python manage.py axes_reset`.
-- تُحفظ الصور المرفوعة بأسماء عشوائية، ويُرفض أي طلب أكبر من 10 ميغابايت. اضبط الحد نفسه في الخادم الأمامي أيضًا (مثل `client_max_body_size 10m;` في nginx).
-- لا يقدّم Django ملفات `media/` في الإنتاج؛ قدّمها عبر الخادم الأمامي.
-- لتشغيل الاختبارات: `python manage.py test music`.
+In production, serve `media/` and `staticfiles/` (`python manage.py collectstatic`) from the web server, and set the same 10 MB request limit there too (`client_max_body_size 10m;` in nginx). To unlock a locked-out login: `python manage.py axes_reset`.
+
+---
+
+## بالعربي
+
+مازيكا سكيبر موقع لمشاركة الأغاني مع حكايات الناس عنها. العضو بيرسل الأغنية مع اسم الفنان والنوع والصورة وكلامه عنها، وما بتظهر للناس إلا بعد ما يوافق عليها مشرف.
+
+**طريقة العمل:**
+
+1. المستمع بينشئ حساب وبيختار **أضف أغنية**.
+2. بيكتب اسم الأغنية والفنان والسنة والنوع، وبيرفع صورة وبيحكي حكايته معها.
+3. الطلب بيضل بانتظار الموافقة، والعضو بيشوف حالته بملفه الشخصي.
+4. المشرف بيراجع الطلب من لوحة الإدارة وبيوافق عليه أو بيرفضه.
+5. الأغاني المقبولة بتظهر بالصفحة الرئيسية، وبتقدر تفلترها حسب النوع أو تبحث عنها.
+6. المستمعين بيقيّموا الأغاني وبيكتبوا آراءهم، وكل واحد بيقدر يعدّل تقييمه.
+
+**إعطاء صلاحية المراجعة لشخص ثاني:** من لوحة الإدارة، فعّل للمستخدم **Staff status** واعطيه صلاحيتي **Music → song → Can view song** و **Can change song**. بتقدر تحط الصلاحيات بمجموعة اسمها مثلًا "Song Moderators". ما تعطيه **Superuser status** إلا إذا احتاج كل الصلاحيات.

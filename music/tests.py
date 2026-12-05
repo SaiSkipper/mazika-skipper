@@ -11,7 +11,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .models import Song
+from .models import Profile, Review, Song
 from .security import client_ip
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -157,7 +157,78 @@ class PageRenderTests(TestCase):
                         self.assertEqual(response.status_code, 200)
                         self.assertContains(response, 'dir="rtl"' if language == "ar" else 'dir="ltr"')
 
-    def test_genre_dial_lists_only_published_genres(self):
+    def test_genre_tabs_list_only_published_genres(self):
         response = self.client.get(reverse("home") + "?genre=بوب")
         self.assertEqual([g["genre"] for g in response.context["all_genres"]], ["بوب"])
         self.assertEqual(response.context["featured"], self.song)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class ProfileAndReviewTests(TestCase):
+    def setUp(self):
+        users = get_user_model().objects
+        self.owner = users.create_user("lina", password="correct-horse-battery")
+        self.visitor = users.create_user("omar", password="correct-horse-battery")
+        self.published = Song.objects.create(title="Published", artist="A", status="approved", submitted_by=self.owner)
+        self.waiting = Song.objects.create(title="Waiting", artist="B", status="pending", submitted_by=self.owner)
+        self.client.cookies["django_language"] = "en"
+
+    def profile_page(self):
+        return self.client.get(reverse("public_profile", args=["lina"]))
+
+    def test_visitors_see_only_published_songs(self):
+        self.client.force_login(self.visitor)
+        response = self.profile_page()
+        self.assertContains(response, "Published")
+        self.assertNotContains(response, "Waiting")
+
+    def test_owner_sees_their_requests_and_status(self):
+        self.client.force_login(self.owner)
+        response = self.profile_page()
+        self.assertContains(response, "Waiting")
+        self.assertContains(response, "Waiting for review")
+
+    def test_ratings_of_unpublished_songs_are_hidden(self):
+        Review.objects.create(song=self.waiting, user=self.owner, rating=4)
+        self.assertEqual(list(self.profile_page().context["reviews"]), [])
+
+    def test_viewing_a_profile_does_not_create_one(self):
+        self.profile_page()
+        self.assertFalse(Profile.objects.filter(user=self.owner).exists())
+
+    def test_existing_rating_is_shown_for_editing(self):
+        Review.objects.create(song=self.published, user=self.visitor, rating=2, comment="meh")
+        self.client.force_login(self.visitor)
+        response = self.client.get(reverse("song_detail", args=[self.published.pk]))
+        self.assertEqual(response.context["form"].instance.rating, 2)
+        self.assertContains(response, "Update my rating")
+
+    def test_rating_is_saved_once_per_listener(self):
+        self.client.force_login(self.visitor)
+        url = reverse("add_review", args=[self.published.pk])
+        self.client.post(url, {"rating": 3, "comment": ""})
+        self.client.post(url, {"rating": 5, "comment": "better on a second listen"})
+        self.assertEqual(Review.objects.get(user=self.visitor).rating, 5)
+
+    def test_invalid_rating_is_rejected(self):
+        self.client.force_login(self.visitor)
+        self.client.post(reverse("add_review", args=[self.published.pk]), {"rating": 9})
+        self.assertFalse(Review.objects.exists())
+
+    def test_rating_needs_post(self):
+        self.client.force_login(self.visitor)
+        self.assertEqual(self.client.get(reverse("add_review", args=[self.published.pk])).status_code, 405)
+
+    def test_home_is_split_into_pages(self):
+        for n in range(12):
+            Song.objects.create(title=f"Extra {n}", artist="C", status="approved")
+        first = self.client.get(reverse("home"))
+        second = self.client.get(reverse("home") + "?page=2")
+        self.assertEqual(len(first.context["songs"]), 12)
+        self.assertEqual(len(second.context["songs"]), 1)
+        self.assertContains(first, "13 songs")
+
+    def test_missing_page_uses_the_site_404(self):
+        response = self.client.get(reverse("song_detail", args=[self.waiting.pk]))
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "This page doesn't exist", status_code=404)

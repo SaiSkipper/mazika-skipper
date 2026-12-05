@@ -58,6 +58,21 @@ GENRE_CHOICES = [
     ("متنوع", "متنوع"),
 ]
 
+# English names for the genres, shown when the site is in English.
+GENRE_EN = {
+    "طرب عربي": "Arabic Classics",
+    "روك عربي": "Arabic Rock",
+    "إندي عربي": "Arabic Indie",
+    "بوب": "Pop",
+    "هيب هوب": "Hip-Hop",
+    "روك": "Rock",
+    "إندي بوب": "Indie Pop",
+    "جاز": "Jazz",
+    "كلاسيكي": "Classical",
+    "إلكتروني": "Electronic",
+    "متنوع": "Various",
+}
+
 
 class Song(models.Model):
     title = models.CharField("اسم الأغنية", max_length=120)
@@ -67,7 +82,7 @@ class Song(models.Model):
     cover_url = models.URLField("رابط صورة الأغنية", blank=True)
     cover_image = models.ImageField("صورة الأغنية", upload_to=song_cover_path, blank=True)
     song_url = models.URLField("رابط الاستماع للأغنية", blank=True)
-    description = models.TextField("نبذة", blank=True)
+    description = models.TextField("نبذة", max_length=3000, blank=True)
     submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="song_submissions", verbose_name="مقدم الطلب")
     status = models.CharField("حالة الطلب", max_length=12, choices=[("pending", "بانتظار الموافقة"), ("approved", "مقبول"), ("rejected", "مرفوض")], default="pending")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_songs", verbose_name="راجع الطلب")

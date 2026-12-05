@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}{% if is_ar %}الصفحة مش موجودة — مازيكا سكيبر{% else %}Page not found — Mazika Skipper{% endif %}{% endblock %}
+{% block content %}
+<section class="error-page">
+  <h1>{% if is_ar %}هالصفحة مش موجودة{% else %}This page doesn't exist{% endif %}</h1>
+  <p>{% if is_ar %}يمكن الرابط غلط، أو الأغنية لسا بانتظار موافقة المشرف.{% else %}The link may be wrong, or the song may still be waiting for a moderator.{% endif %}</p>
+  <a class="button button-dark" href="{% url 'home' %}">{% if is_ar %}رجوع لكل الأغاني{% else %}Back to all songs{% endif %}</a>
+</section>
+{% endblock %}

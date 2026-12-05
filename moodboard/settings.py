@@ -1,4 +1,4 @@
-"""Settings for the Mooda music discovery project."""
+"""Settings for Mazika Skipper."""
 from pathlib import Path
 import os
 

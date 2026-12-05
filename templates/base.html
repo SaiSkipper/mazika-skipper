@@ -4,10 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#181b36">
+  <meta name="description" content="{% block description %}{% if is_ar %}أغانٍ يشاركها المستمعون مع حكاياتهم: ابحث حسب النوع، اقرأ الحكاية، وقيّم الأغنية.{% else %}Songs shared by listeners with the stories behind them. Browse by genre, read the story, rate the song.{% endif %}{% endblock %}">
+  <meta property="og:site_name" content="{% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="{% static 'music/icon.svg' %}" type="image/svg+xml">
   <title>{% block title %}{% if is_ar %}مازيكا سكيبر — اكتشف أغنيتك القادمة{% else %}Mazika Skipper — Find your next song{% endif %}{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'music/style.css' %}?v=12">
+  <link rel="stylesheet" href="{% static 'music/style.css' %}?v=13">
 </head>
 <body>
 <a class="skip-link" href="#main">{% if is_ar %}تخطَّ إلى المحتوى{% else %}Skip to content{% endif %}</a>
@@ -28,7 +32,7 @@
     </nav>
   </div>
 </header>
-{% if messages %}<div class="messages" role="status">{% for message in messages %}<p class="message">{{ message }}</p>{% endfor %}</div>{% endif %}
+{% if messages %}<div class="messages" role="status">{% for message in messages %}<p class="message{% if message.tags %} is-{{ message.tags }}{% endif %}">{{ message }}</p>{% endfor %}</div>{% endif %}
 <main id="main">{% block content %}{% endblock %}</main>
 <footer class="site-footer" id="about">
   <div class="footer-inner">

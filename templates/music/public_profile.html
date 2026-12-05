@@ -1,4 +1,41 @@
 {% extends 'base.html' %}
-{% block title %}{{ profile_user.username }} — Mazika Skipper{% endblock %}
-{% block content %}<section class="public-profile-wrap"><a class="back-link" href="{% url 'home' %}">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}العودة للموقع{% else %}Back to discover{% endif %}</a><header class="public-profile-card">{% if profile.photo %}<img class="public-profile-photo" src="{{ profile.photo.url }}" alt="{{ profile_user.username }}">{% else %}<span class="public-profile-photo avatar-placeholder">{{ profile_user.username|first|upper }}</span>{% endif %}<div class="public-profile-info"><h1>{{ profile_user.username }}</h1>{% if profile.bio %}<p>{{ profile.bio|linebreaksbr }}</p>{% else %}<p class="muted">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}لم يضف نبذة بعد.{% else %}No bio added yet.{% endif %}</p>{% endif %}{% if social_links %}<nav class="social-links" aria-label="Social links">{% for label, url in social_links %}<a class="button button-quiet" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>{% endfor %}</nav>{% endif %}</div>{% if user == profile_user %}<a class="button button-dark profile-edit-button" href="{% url 'profile_photo' %}">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}تعديل الملف{% else %}Edit profile{% endif %}</a>{% endif %}</header>
-<section class="profile-activity">{% if songs %}<div><h2>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}الأغاني التي شاركها{% else %}Songs shared{% endif %}</h2>{% for song in songs %}<a class="profile-activity-row" href="{% url 'song_detail' song.pk %}"><strong>{{ song.title }}</strong><span>{{ song.artist }}</span></a>{% endfor %}</div>{% endif %}<div><h2>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}آخر المراجعات{% else %}Recent reviews{% endif %}</h2>{% for review in reviews %}<a class="profile-activity-row" href="{% url 'song_detail' review.song.pk %}"><strong>{{ review.song.title }}</strong><span>★ {{ review.rating }}/5</span></a>{% empty %}<p class="muted">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}لا توجد مراجعات بعد.{% else %}No reviews yet.{% endif %}</p>{% endfor %}</div></section></section>{% endblock %}
+{% block title %}{{ profile_user.username }} — {% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}{% endblock %}
+{% block description %}{% if profile.bio %}{{ profile.bio|truncatewords:30 }}{% elif is_ar %}الأغاني اللي شاركها {{ profile_user.username }} على مازيكا سكيبر.{% else %}Songs shared by {{ profile_user.username }} on Mazika Skipper.{% endif %}{% endblock %}
+{% block content %}
+<section class="public-profile-wrap">
+  <a class="back-link" href="{% url 'home' %}">{% if is_ar %}رجوع لكل الأغاني{% else %}Back to all songs{% endif %}</a>
+
+  <header class="public-profile-card">
+    {% if profile.photo %}<img class="public-profile-photo" src="{{ profile.photo.url }}" alt="">{% else %}<span class="public-profile-photo avatar-placeholder" aria-hidden="true">{{ profile_user.username|first|upper }}</span>{% endif %}
+    <div class="public-profile-info">
+      <h1>{{ profile_user.username }}</h1>
+      {% if profile.bio %}<p dir="auto">{{ profile.bio|linebreaksbr }}</p>{% elif is_owner %}<p class="muted">{% if is_ar %}لسا ما كتبت نبذة عنك.{% else %}You haven't written a bio yet.{% endif %}</p>{% endif %}
+      {% if social_links %}<nav class="social-links" aria-label="{% if is_ar %}حسابات {{ profile_user.username }}{% else %}{{ profile_user.username }}'s accounts{% endif %}">{% for label, url in social_links %}<a class="button button-quiet" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>{% endfor %}</nav>{% endif %}
+    </div>
+    {% if is_owner %}<a class="button button-dark profile-edit-button" href="{% url 'profile_photo' %}">{% if is_ar %}تعديل الملف{% else %}Edit profile{% endif %}</a>{% endif %}
+  </header>
+
+  <div class="profile-activity">
+    <section>
+      <h2>{% if is_owner %}{% if is_ar %}أغانيك{% else %}Your songs{% endif %}{% elif is_ar %}الأغاني اللي شاركها{% else %}Songs shared{% endif %}</h2>
+      {% for song in songs %}
+      {% if song.status == "approved" %}
+      <a class="profile-activity-row" href="{% url 'song_detail' song.pk %}"><strong dir="auto">{{ song.title }}</strong><span dir="auto">{{ song.artist }}</span></a>
+      {% else %}
+      <div class="profile-activity-row"><strong dir="auto">{{ song.title }}</strong><span class="status status-{{ song.status }}">{% if song.status == "pending" %}{% if is_ar %}بانتظار المراجعة{% else %}Waiting for review{% endif %}{% elif is_ar %}ما انقبلت{% else %}Not approved{% endif %}</span></div>
+      {% endif %}
+      {% empty %}
+      <p class="muted">{% if is_owner %}{% if is_ar %}لسا ما شاركت أي أغنية. <a href="{% url 'submit_song' %}">أضف أول أغنية</a>{% else %}You haven't shared a song yet. <a href="{% url 'submit_song' %}">Submit your first</a>{% endif %}{% elif is_ar %}لسا ما شارك أي أغنية.{% else %}No songs shared yet.{% endif %}</p>
+      {% endfor %}
+    </section>
+    <section>
+      <h2>{% if is_ar %}آخر التقييمات{% else %}Recent ratings{% endif %}</h2>
+      {% for review in reviews %}
+      <a class="profile-activity-row" href="{% url 'song_detail' review.song.pk %}"><strong dir="auto">{{ review.song.title }}</strong><span class="stars" aria-label="{{ review.rating }} / 5">★ {{ review.rating }}/5</span></a>
+      {% empty %}
+      <p class="muted">{% if is_ar %}ما في تقييمات لسا.{% else %}No ratings yet.{% endif %}</p>
+      {% endfor %}
+    </section>
+  </div>
+</section>
+{% endblock %}

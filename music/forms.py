@@ -1,22 +1,7 @@
 from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
-from .models import Song, GENRE_CHOICES, Review, Profile
-
-
-GENRE_EN = {
-    "طرب عربي": "Arabic Classics",
-    "روك عربي": "Arabic Rock",
-    "إندي عربي": "Arabic Indie",
-    "بوب": "Pop",
-    "هيب هوب": "Hip-Hop",
-    "روك": "Rock",
-    "إندي بوب": "Indie Pop",
-    "جاز": "Jazz",
-    "كلاسيكي": "Classical",
-    "إلكتروني": "Electronic",
-    "متنوع": "Other",
-}
+from .models import Song, GENRE_CHOICES, GENRE_EN, Review, Profile
 
 
 def validate_uploaded_image(image):

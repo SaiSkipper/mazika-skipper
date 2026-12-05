@@ -1,6 +1,5 @@
 from django.contrib import admin
-from django.utils import timezone
-from .models import Song, Review
+from .models import Profile, Song, Review
 
 
 @admin.register(Song)
@@ -33,3 +32,13 @@ class ReviewAdmin(admin.ModelAdmin):
     list_display = ("song", "user", "rating", "created_at")
     list_filter = ("rating", "created_at")
     search_fields = ("song__title", "user__username", "comment")
+
+
+@admin.register(Profile)
+class ProfileAdmin(admin.ModelAdmin):
+    list_display = ("user", "has_photo")
+    search_fields = ("user__username", "bio")
+
+    @admin.display(boolean=True, description="Photo")
+    def has_photo(self, profile):
+        return bool(profile.photo)

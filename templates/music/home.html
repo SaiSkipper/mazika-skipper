@@ -21,7 +21,7 @@
       <span class="on-air-label"><span class="on-air" aria-hidden="true"></span>{% if is_ar %}على الهوا الآن{% else %}On air now{% endif %}</span>
       <span class="on-air-cover">{% if featured.cover_image %}<img src="{{ featured.cover_image.url }}" alt="">{% elif featured.cover_url %}<img src="{{ featured.cover_url }}" alt="">{% else %}<span class="cover-type tone-plum" aria-hidden="true"><b dir="auto">{{ featured.title }}</b><i dir="auto">{{ featured.artist }}</i></span>{% endif %}</span>
       <span class="on-air-title" dir="auto">{{ featured.title }}</span>
-      <span class="on-air-artist">{{ featured.artist }}{% if featured.year %}{% if is_ar %}، {% else %}, {% endif %}{{ featured.year }}{% endif %}</span>
+      <span class="on-air-artist"><bdi>{{ featured.artist }}</bdi>{% if featured.year %}{% if is_ar %}، {% else %}, {% endif %}{{ featured.year }}{% endif %}</span>
       {% if featured.description %}<span class="on-air-story" dir="auto">{{ featured.description|truncatewords:26 }}</span>{% endif %}
       {% if featured.submitted_by %}<span class="on-air-by">{% if is_ar %}إهداء من{% else %}Shared by{% endif %} {{ featured.submitted_by.username }}</span>{% endif %}
     </a>
@@ -29,11 +29,9 @@
   </div>
 
   {% if all_genres %}
-  <nav class="dial" aria-label="{% if is_ar %}اختر النوع الموسيقي{% else %}Choose a genre{% endif %}">
-    <div class="dial-band">
-      <a class="station{% if not selected_genre %} is-tuned{% endif %}" href="?{% if query %}q={{ query|urlencode }}{% endif %}"{% if not selected_genre %} aria-current="true"{% endif %}>{% if is_ar %}الكل{% else %}All{% endif %}</a>
-      {% for item in all_genres %}<a class="station{% if item.genre == selected_genre %} is-tuned{% endif %}" href="?genre={{ item.genre|urlencode }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if item.genre == selected_genre %} aria-current="true"{% endif %}>{{ item.genre|genre_name:LANGUAGE_CODE }}<small>{{ item.count }}</small></a>{% endfor %}
-    </div>
+  <nav class="genres" aria-label="{% if is_ar %}اختر النوع الموسيقي{% else %}Choose a genre{% endif %}">
+    <a class="genre-chip" href="?{% if query %}q={{ query|urlencode }}{% endif %}"{% if not selected_genre %} aria-current="true"{% endif %}>{% if is_ar %}الكل{% else %}All{% endif %}</a>
+    {% for item in all_genres %}<a class="genre-chip" href="?genre={{ item.genre|urlencode }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if item.genre == selected_genre %} aria-current="true"{% endif %}>{{ item.genre|genre_name:LANGUAGE_CODE }}<small>{{ item.count }}</small></a>{% endfor %}
   </nav>
   {% endif %}
 </section>
@@ -41,18 +39,36 @@
 <section class="collection">
   {% if query %}<p class="result-note">{% if is_ar %}نتائج البحث عن «{{ query }}»{% else %}Results for “{{ query }}”{% endif %} <a href="?{% if selected_genre %}genre={{ selected_genre|urlencode }}{% endif %}">{% if is_ar %}مسح البحث{% else %}Clear search{% endif %}</a></p>{% endif %}
   {% if songs %}
-  <h2 class="collection-heading">{% if selected_genre %}{{ selected_genre|genre_name:LANGUAGE_CODE }}{% elif query %}{% if is_ar %}نتائج البحث{% else %}Search results{% endif %}{% elif is_ar %}كل الأغاني{% else %}All songs{% endif %}{% with n=songs|length %}<span>{% if is_ar %}{% if n == 1 %}أغنية واحدة{% elif n == 2 %}أغنيتين{% elif n <= 10 %}{{ n }} أغاني{% else %}{{ n }} أغنية{% endif %}{% else %}{{ n }} song{{ n|pluralize }}{% endif %}</span>{% endwith %}</h2>
+  <h2 class="collection-heading">{% if selected_genre %}{{ selected_genre|genre_name:LANGUAGE_CODE }}{% elif query %}{% if is_ar %}نتائج البحث{% else %}Search results{% endif %}{% elif is_ar %}كل الأغاني{% else %}All songs{% endif %}{% with n=page.paginator.count %}<span>{% if is_ar %}{% if n == 1 %}أغنية واحدة{% elif n == 2 %}أغنيتين{% elif n <= 10 %}{{ n }} أغاني{% else %}{{ n }} أغنية{% endif %}{% else %}{{ n }} song{{ n|pluralize }}{% endif %}</span>{% endwith %}</h2>
   <div class="song-grid">
     {% for song in songs %}
     <a class="song-card" href="{% url 'song_detail' song.pk %}">
       <span class="cover">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="" loading="lazy">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="" loading="lazy">{% else %}<span class="cover-type {% cycle 'tone-night' 'tone-plum' 'tone-teal' 'tone-amber' %}" aria-hidden="true"><b dir="auto">{{ song.title }}</b><i dir="auto">{{ song.artist }}</i></span>{% endif %}</span>
       <span class="song-title" dir="auto">{{ song.title }}</span>
-      <span class="song-artist" dir="auto">{{ song.artist }}{% if song.year %}{% if is_ar %}، {% else %}, {% endif %}{{ song.year }}{% endif %}</span>
+      <span class="song-artist"><bdi>{{ song.artist }}</bdi>{% if song.year %}{% if is_ar %}، {% else %}, {% endif %}{{ song.year }}{% endif %}</span>
       <span class="song-foot">{% if not selected_genre %}<span class="song-genre">{{ song.genre|genre_name:LANGUAGE_CODE }}</span>{% endif %}{% if song.rating_avg %}<span class="stars" aria-label="{% if is_ar %}التقييم{% else %}Rating{% endif %} {{ song.rating_avg|floatformat:1 }}">★ {{ song.rating_avg|floatformat:1 }}</span>{% endif %}</span>
     </a>
     {% endfor %}
   </div>
+  {% if page.has_other_pages %}
+  <nav class="pager" aria-label="{% if is_ar %}صفحات الأغاني{% else %}Song pages{% endif %}">
+    {% if page.has_previous %}<a class="button button-quiet" href="?{% if selected_genre %}genre={{ selected_genre|urlencode }}&amp;{% endif %}{% if query %}q={{ query|urlencode }}&amp;{% endif %}page={{ page.previous_page_number }}" rel="prev">{% if is_ar %}الصفحة السابقة{% else %}Previous page{% endif %}</a>{% endif %}
+    <span>{% if is_ar %}صفحة {{ page.number }} من {{ page.paginator.num_pages }}{% else %}Page {{ page.number }} of {{ page.paginator.num_pages }}{% endif %}</span>
+    {% if page.has_next %}<a class="button button-quiet" href="?{% if selected_genre %}genre={{ selected_genre|urlencode }}&amp;{% endif %}{% if query %}q={{ query|urlencode }}&amp;{% endif %}page={{ page.next_page_number }}" rel="next">{% if is_ar %}الصفحة التالية{% else %}Next page{% endif %}</a>{% endif %}
+  </nav>
+  {% endif %}
   {% else %}
+  <div class="empty-state">
+    {% if query or selected_genre %}
+      <h2>{% if is_ar %}ما لقينا أغاني بهالبحث{% else %}No songs match this search{% endif %}</h2>
+      <p>{% if is_ar %}جرّب كلمة ثانية أو نوع موسيقي آخر.{% else %}Try another word or genre.{% endif %}</p>
+      <a class="button button-dark" href="{% url 'home' %}">{% if is_ar %}اعرض كل الأغاني{% else %}Show all songs{% endif %}</a>
+    {% else %}
+      <h2>{% if is_ar %}لسا ما في أغاني منشورة{% else %}No songs published yet{% endif %}</h2>
+      <p>{% if is_ar %}كن أول واحد يشارك أغنيته المفضلة.{% else %}Be the first to share a favorite song.{% endif %}</p>
+      <a class="button button-dark" href="{% url 'submit_song' %}">{% if is_ar %}أضف أغنية{% else %}Submit a song{% endif %}</a>
+    {% endif %}
+  </div>
   {% endif %}
 </section>
 

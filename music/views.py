@@ -1,86 +1,109 @@
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
 from .forms import SongSubmissionForm, ReviewForm, RegistrationForm, ProfilePhotoForm
-from .models import Song, Profile
+from .models import Song, Profile, Review
+
+SONGS_PER_PAGE = 12
+
+
+def _language(request):
+    return getattr(request, "LANGUAGE_CODE", "ar")
+
+
+def _text(request, arabic, english):
+    """Pick the message for the visitor's language."""
+    return english if _language(request).startswith("en") else arabic
 
 
 def home(request):
     query = request.GET.get("q", "").strip()
     genre = request.GET.get("genre", "")
-    songs = Song.objects.filter(status="approved").annotate(rating_avg=Avg("reviews__rating"), review_count=Count("reviews"))
+    songs = Song.objects.filter(status="approved").annotate(rating_avg=Avg("reviews__rating"))
     if query:
         songs = songs.filter(Q(title__icontains=query) | Q(artist__icontains=query) | Q(genre__icontains=query))
     if genre:
         songs = songs.filter(genre=genre)
+    # The rating annotation drops the model's default ordering, so it is restated for stable pages.
+    songs = songs.select_related("submitted_by").order_by(*Song._meta.ordering)
+    page = Paginator(songs, SONGS_PER_PAGE).get_page(request.GET.get("page"))
     approved = Song.objects.filter(status="approved")
-    # Every genre that has approved songs, unaffected by the current filter, for the genre dial.
+    # Every genre that has approved songs, unaffected by the current filter, for the genre tabs.
     all_genres = list(approved.order_by("genre").values("genre").annotate(count=Count("id")))
     featured = approved.filter(featured=True).first() or approved.first()
     return render(request, "music/home.html", {
-        "songs": list(songs.select_related("submitted_by")), "all_genres": all_genres,
+        "songs": page.object_list, "page": page, "all_genres": all_genres,
         "selected_genre": genre, "query": query, "featured": featured,
     })
 
 
 def song_detail(request, pk):
     song = get_object_or_404(Song.objects.filter(status="approved").annotate(rating_avg=Avg("reviews__rating")), pk=pk)
-    reviews = song.reviews.select_related("user")
-    form = ReviewForm(language=getattr(request, "LANGUAGE_CODE", "ar"))
-    return render(request, "music/song_detail.html", {"song": song, "reviews": reviews, "form": form})
+    reviews = song.reviews.select_related("user", "user__profile")
+    # A listener who already rated the song sees their rating, ready to change.
+    own_review = reviews.filter(user=request.user).first() if request.user.is_authenticated else None
+    form = ReviewForm(instance=own_review, language=_language(request))
+    return render(request, "music/song_detail.html", {
+        "song": song, "reviews": reviews, "form": form, "own_review": own_review,
+    })
 
 
 def register(request):
     if request.method == "POST":
-        form = RegistrationForm(request.POST, request.FILES, language=getattr(request, "LANGUAGE_CODE", "ar"))
+        form = RegistrationForm(request.POST, request.FILES, language=_language(request))
         if form.is_valid():
             user = form.save()
             Profile.objects.create(user=user, photo=form.cleaned_data.get("photo"))
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-            if getattr(request, "LANGUAGE_CODE", "ar").startswith("en"):
-                messages.success(request, "Welcome to Mooda! Your account is ready.")
-            else:
-                messages.success(request, "أهلًا فيك! صار عندك حساب.")
+            messages.success(request, _text(request, "أهلًا فيك! صار عندك حساب.", "Welcome to Mazika Skipper! Your account is ready."))
             return redirect("home")
     else:
-        form = RegistrationForm(language=getattr(request, "LANGUAGE_CODE", "ar"))
+        form = RegistrationForm(language=_language(request))
     return render(request, "registration/register.html", {"form": form})
 
 
 @login_required
 def profile_photo(request):
     profile, _ = Profile.objects.get_or_create(user=request.user)
-    language = getattr(request, "LANGUAGE_CODE", "ar")
     if request.method == "POST":
-        form = ProfilePhotoForm(request.POST, request.FILES, instance=profile, language=language)
+        form = ProfilePhotoForm(request.POST, request.FILES, instance=profile, language=_language(request))
         if form.is_valid():
             form.save()
-            messages.success(request, "تم تحديث صورتك الشخصية." if not getattr(request, "LANGUAGE_CODE", "ar").startswith("en") else "Your profile photo was updated.")
-            return redirect("profile_photo")
+            messages.success(request, _text(request, "انحفظ ملفك الشخصي.", "Your profile was saved."))
+            return redirect("public_profile", username=request.user.username)
     else:
-        form = ProfilePhotoForm(instance=profile, language=language)
+        form = ProfilePhotoForm(instance=profile, language=_language(request))
     return render(request, "music/profile_photo.html", {"form": form, "profile": profile})
 
 
 def public_profile(request, username):
-    from django.contrib.auth import get_user_model
-
     user = get_object_or_404(get_user_model(), username=username)
-    profile, _ = Profile.objects.get_or_create(user=user)
-    songs = Song.objects.filter(submitted_by=user, status="approved")
-    reviews = user.music_reviews.select_related("song")[:10]
+    # Visiting a page never writes to the database: a user without a profile
+    # yet is shown with an empty one.
+    profile = Profile.objects.filter(user=user).first() or Profile(user=user)
+    is_owner = request.user == user
+    songs = Song.objects.filter(submitted_by=user)
+    if not is_owner:
+        # Visitors see published songs only; the owner also sees their requests
+        # that are waiting for review or were turned down.
+        songs = songs.filter(status="approved")
+    reviews = Review.objects.filter(user=user, song__status="approved").select_related("song")[:10]
     social_links = [
         ("Instagram", profile.instagram_url),
         ("TikTok", profile.tiktok_url),
         ("YouTube", profile.youtube_url),
         ("X", profile.x_url),
-        (("موقع إلكتروني" if not getattr(request, "LANGUAGE_CODE", "ar").startswith("en") else "Website"), profile.website_url),
+        (_text(request, "موقع إلكتروني", "Website"), profile.website_url),
     ]
     return render(request, "music/public_profile.html", {
         "profile_user": user,
         "profile": profile,
+        "is_owner": is_owner,
         "social_links": [(label, url) for label, url in social_links if url],
         "songs": songs,
         "reviews": reviews,
@@ -89,30 +112,32 @@ def public_profile(request, username):
 
 @login_required
 def submit_song(request):
-    language = getattr(request, "LANGUAGE_CODE", "ar")
     if request.method == "POST":
-        form = SongSubmissionForm(request.POST, request.FILES, language=language)
+        form = SongSubmissionForm(request.POST, request.FILES, language=_language(request))
         if form.is_valid():
             song = form.save(commit=False)
             song.submitted_by = request.user
             song.status = "pending"
             song.save()
-            if language.startswith("en"):
-                messages.success(request, "Your song request was sent. It will appear after moderator approval.")
-            else:
-                messages.success(request, "وصل طلبك! رح تظهر الأغنية بعد مراجعة المشرف وموافقته.")
+            messages.success(request, _text(
+                request,
+                "وصل طلبك! رح تظهر الأغنية بعد مراجعة المشرف وموافقته. بتقدر تتابع حالته من ملفك الشخصي.",
+                "Your song request was sent. It will appear after moderator approval; you can follow it on your profile.",
+            ))
             return redirect("home")
     else:
-        form = SongSubmissionForm(language=language)
+        form = SongSubmissionForm(language=_language(request))
     return render(request, "music/submit_song.html", {"form": form})
 
 
 @login_required
+@require_POST
 def add_review(request, pk):
     song = get_object_or_404(Song, pk=pk, status="approved")
-    if request.method == "POST":
-        form = ReviewForm(request.POST)
-        if form.is_valid():
-            review, created = song.reviews.update_or_create(user=request.user, defaults=form.cleaned_data)
-            messages.success(request, "تم حفظ تقييمك 🎧")
+    form = ReviewForm(request.POST, language=_language(request))
+    if form.is_valid():
+        song.reviews.update_or_create(user=request.user, defaults=form.cleaned_data)
+        messages.success(request, _text(request, "انحفظ تقييمك.", "Your rating was saved."))
+    else:
+        messages.error(request, _text(request, "ما انحفظ تقييمك. اختر تقييمًا من 1 إلى 5، وخلّي رأيك أقل من 500 حرف.", "Your rating was not saved. Choose 1 to 5 and keep your review under 500 characters."))
     return redirect("song_detail", pk=song.pk)

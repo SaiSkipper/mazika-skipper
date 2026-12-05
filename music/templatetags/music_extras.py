@@ -1,19 +1,8 @@
 from django import template
 
-register = template.Library()
+from music.models import GENRE_EN
 
-GENRE_EN = {
-    "روك عربي": "Arabic Rock",
-    "طرب عربي": "Arabic Classics",
-    "بوب": "Pop",
-    "هيب هوب": "Hip-Hop",
-    "إندي عربي": "Arabic Indie",
-    "إندي بوب": "Indie Pop",
-    "جاز": "Jazz",
-    "كلاسيكي": "Classical",
-    "إلكتروني": "Electronic",
-    "متنوع": "Various",
-}
+register = template.Library()
 
 
 @register.filter
