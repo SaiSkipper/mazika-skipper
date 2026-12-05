@@ -1,12 +1,34 @@
+import uuid
+from pathlib import Path
+
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
 
+def _random_upload_path(folder, filename):
+    """Store uploads under a random name.
+
+    The visitor's original file name is dropped (it can contain personal details),
+    and the random name means an image is only reachable by someone who was shown
+    its link: images of pending or rejected songs cannot be guessed.
+    """
+    extension = Path(filename).suffix.lower()[:10]
+    return f"{folder}/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{extension}"
+
+
+def profile_photo_path(instance, filename):
+    return _random_upload_path("profile_photos", filename)
+
+
+def song_cover_path(instance, filename):
+    return _random_upload_path("song_covers", filename)
+
+
 class Profile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
-    photo = models.ImageField("الصورة الشخصية", upload_to="profile_photos/%Y/%m/", blank=True)
+    photo = models.ImageField("الصورة الشخصية", upload_to=profile_photo_path, blank=True)
     bio = models.TextField("نبذة عني", max_length=500, blank=True)
     instagram_url = models.URLField("Instagram", blank=True)
     tiktok_url = models.URLField("TikTok", blank=True)
@@ -43,7 +65,7 @@ class Song(models.Model):
     year = models.PositiveSmallIntegerField("سنة الإصدار", null=True, blank=True)
     genre = models.CharField("النوع الموسيقي", max_length=60, choices=GENRE_CHOICES, default="متنوع")
     cover_url = models.URLField("رابط صورة الأغنية", blank=True)
-    cover_image = models.ImageField("صورة الأغنية", upload_to="song_covers/%Y/%m/", blank=True)
+    cover_image = models.ImageField("صورة الأغنية", upload_to=song_cover_path, blank=True)
     song_url = models.URLField("رابط الاستماع للأغنية", blank=True)
     description = models.TextField("نبذة", blank=True)
     submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="song_submissions", verbose_name="مقدم الطلب")

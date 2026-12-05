@@ -34,7 +34,7 @@ def register(request):
         if form.is_valid():
             user = form.save()
             Profile.objects.create(user=user, photo=form.cleaned_data.get("photo"))
-            login(request, user)
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             if getattr(request, "LANGUAGE_CODE", "ar").startswith("en"):
                 messages.success(request, "Welcome to Mooda! Your account is ready.")
             else:
