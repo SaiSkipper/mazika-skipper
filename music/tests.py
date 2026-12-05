@@ -381,7 +381,17 @@ class ReplyTests(TestCase):
                              fetch_redirect_response=False)
         page = self.client.get(reverse("song_detail", args=[self.song.pk]))
         self.assertContains(page, "&lt;b&gt;I agree&lt;/b&gt;")  # shown as text, not HTML
-        self.assertContains(page, "Reply to <bdi>lina</bdi>")
+        self.assertContains(page, f'id="reply-box-{self.review.pk}"')
+        # The rating and the reply each have one Reply link to that box; only the reply can be deleted.
+        self.assertContains(page, f'href="#reply-box-{self.review.pk}" data-reply', count=2)
+        self.assertContains(page, reverse("delete_reply", args=[reply.pk]))
+
+    def test_visitors_see_no_reply_links_or_box(self):
+        ReviewReply.objects.create(review=self.review, user=self.replier, text="Hi")
+        page = self.client.get(reverse("song_detail", args=[self.song.pk]))
+        self.assertContains(page, "Hi")
+        self.assertNotContains(page, 'href="#reply-box-')
+        self.assertNotContains(page, 'class="reply-box"')
 
     def test_visitors_must_log_in(self):
         response = self.reply()
