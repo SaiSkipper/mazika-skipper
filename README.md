@@ -1,5 +1,9 @@
 # Mazika Skipper | مازيكا سكيبر
 
+[![tests](https://github.com/SaiSkipper/mazika-skipper/actions/workflows/tests.yml/badge.svg)](https://github.com/SaiSkipper/mazika-skipper/actions/workflows/tests.yml)
+![Django](https://img.shields.io/badge/Django-5-092E20?logo=django&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
 A bilingual (Arabic / English) Django site where listeners share songs they love together with the story behind them. Every submission waits for a moderator before it goes public; approved songs can be browsed by genre, searched, and rated.
 
 ![Home page](docs/screenshots/home.png)
