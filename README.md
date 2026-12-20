@@ -74,3 +74,7 @@ In production, serve `media/` and `staticfiles/` (`python manage.py collectstati
 6. المستمعين بيقيّموا الأغاني وبيكتبوا آراءهم، وكل واحد بيقدر يعدّل تقييمه.
 
 **إعطاء صلاحية المراجعة لشخص ثاني:** من لوحة الإدارة، فعّل للمستخدم **Staff status** واعطيه صلاحيتي **Music → song → Can view song** و **Can change song**. بتقدر تحط الصلاحيات بمجموعة اسمها مثلًا "Song Moderators". ما تعطيه **Superuser status** إلا إذا احتاج كل الصلاحيات.
+
+## الرخصة
+
+MIT، شوف ملف [LICENSE](LICENSE).
