@@ -9,7 +9,6 @@ from operator import or_
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q
-
 from django.urls import reverse
 from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe

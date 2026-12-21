@@ -2,7 +2,8 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm, UsernameField
-from .models import Song, GENRE_CHOICES, GENRE_EN, Review, ReviewReply, Profile
+
+from .models import GENRE_CHOICES, GENRE_EN, Profile, Review, ReviewReply, Song
 
 
 def validate_uploaded_image(image):

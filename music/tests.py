@@ -15,9 +15,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
-from .models import Profile, Review, ReviewReply, Song
 from .forms import RegistrationForm
 from .mentions import find_accounts, mentioned_names, render_with_mentions
+from .models import Profile, Review, ReviewReply, Song
 from .security import client_ip
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -326,7 +326,7 @@ class ChartTests(TestCase):
 
     def song(self, title, ratings=(), **fields):
         song = Song.objects.create(title=title, artist="A", status=fields.pop("status", "approved"), **fields)
-        for listener, rating in zip(self.listeners, ratings):
+        for listener, rating in zip(self.listeners, ratings, strict=False):
             Review.objects.create(song=song, user=listener, rating=rating)
         return song
 

@@ -84,7 +84,9 @@ class SongAdmin(admin.ModelAdmin):
     @admin.display(description=bilingual("مراجعة", "Review"))
     def review_buttons(self, song):
         # The song list is itself a form, so the buttons send it to the review URL with formaction.
-        url = lambda decision: reverse("admin:music_song_review", args=[song.pk, decision])
+        def url(decision):
+            return reverse("admin:music_song_review", args=[song.pk, decision])
+
         publish, reject = in_language("انشرها", "Publish"), in_language("ارفضها", "Reject")
         if song.status == "pending":
             return format_html(

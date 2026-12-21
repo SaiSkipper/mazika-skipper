@@ -8,9 +8,17 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from .forms import SongSubmissionForm, ReviewForm, CommentForm, ReplyForm, RegistrationForm, ProfilePhotoForm, UsernameForm
+from .forms import (
+    CommentForm,
+    ProfilePhotoForm,
+    RegistrationForm,
+    ReplyForm,
+    ReviewForm,
+    SongSubmissionForm,
+    UsernameForm,
+)
 from .mentions import find_accounts, mentioned_names
-from .models import Song, Profile, Review, ReviewReply
+from .models import Profile, Review, ReviewReply, Song
 
 SONGS_PER_PAGE = 12
 CHART_SIZE = 5
