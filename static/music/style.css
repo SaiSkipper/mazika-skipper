@@ -263,6 +263,12 @@ p { margin: 0; }
 }
 .genre-tag:hover { background: #ffdc8a; }
 .detail-copy h1 { font-size: clamp(32px, 4.6vw, 54px); margin-top: 14px; }
+/* dir="auto" lays an Arabic title out right to left on the English page too, but a title or a name
+   stays on the side of the page where the lines under it start. Longer text runs its own way, in a
+   box no wider than it needs, so that a short line isn't left alone on the far side. */
+:is(.detail-copy, .public-profile-info) h1, .song-title, .chart-text b, .profile-activity-row strong { text-align: left; }
+html[dir="rtl"] :is(.detail-copy h1, .public-profile-info h1, .song-title, .chart-text b, .profile-activity-row strong) { text-align: right; }
+p[dir="auto"] { width: fit-content; }
 .detail-artist { font-size: 19px; color: var(--muted); margin-top: 6px; }
 .detail-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 20px 0 28px; color: var(--muted); font-size: 15px; }
 .detail-rating b { color: var(--amber-text); font-size: 17px; }
