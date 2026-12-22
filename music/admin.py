@@ -3,6 +3,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -29,6 +30,12 @@ class SongAdmin(admin.ModelAdmin):
     readonly_fields = ("submitted_by", "reviewed_by", "reviewed_at", "created_at")
     list_select_related = ("submitted_by",)
     actions = ("approve_requests", "reject_requests", "pin_songs", "unpin_songs")
+
+    def save_model(self, request, song, form, change):
+        """A decision made in the song's own form is signed like one made with the buttons."""
+        if "status" in form.changed_data and song.status != "pending":
+            song.reviewed_by, song.reviewed_at = request.user, timezone.now()
+        super().save_model(request, song, form, change)
 
     def get_urls(self):
         review = path("<int:pk>/review/<str:decision>/", self.admin_site.admin_view(self.review_view),
@@ -169,6 +176,13 @@ class ReviewAdmin(admin.ModelAdmin):
     list_filter = ("rating", "created_at")
     search_fields = ("song__title", "user__username", "comment")
     list_select_related = ("song", "user")
+
+    def save_formset(self, request, form, formset, change):
+        """A reply a moderator writes under a rating is their own."""
+        for reply in formset.save(commit=False):
+            if reply.user_id is None:
+                reply.user = request.user
+        formset.save()
 
 
 @admin.register(Profile)

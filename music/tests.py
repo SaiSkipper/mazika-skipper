@@ -317,6 +317,21 @@ class AdminReviewTests(TestCase):
         self.assertContains(response, "status-badge is-pending")
         self.assertContains(response, reverse("admin:music_song_review", args=[self.song.pk, "approve"]))
 
+    def test_a_status_changed_in_the_song_form_is_signed(self):
+        self.client.post(reverse("admin:music_song_change", args=[self.song.pk]),
+                         {"title": "Waiting song", "artist": "A", "genre": "متنوع", "status": "approved"})
+        self.song.refresh_from_db()
+        self.assertEqual((self.song.status, self.song.reviewed_by), ("approved", self.moderator))
+        self.assertIsNotNone(self.song.reviewed_at)
+
+    def test_a_moderator_can_reply_from_the_rating_form(self):
+        listener = get_user_model().objects.create_user("lina")
+        review = Review.objects.create(song=self.song, user=listener, rating=5)
+        response = self.client.post(reverse("admin:music_review_change", args=[review.pk]), {
+            "song": self.song.pk, "user": listener.pk, "rating": 5, "comment": "",
+            "replies-TOTAL_FORMS": 1, "replies-INITIAL_FORMS": 0, "replies-0-text": "Thanks!", "replies-0-review": review.pk})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(ReviewReply.objects.get().user, self.moderator)
 
 
 @override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
@@ -541,6 +556,14 @@ class ThreadPageTests(TestCase):
             ReviewReply.objects.create(review=self.review, user=self.omar, text=f"Reply {n}")
         self.assertNotContains(self.page(), "<button class=\"replies-more\"")
 
+    def test_a_flood_of_mentions_does_not_break_the_page(self):
+        # More names than SQLite accepts in one condition.
+        names = [f"n{n}" for n in range(1200)]
+        for start in range(0, len(names), 80):
+            text = "@LINA " + " ".join("@" + name for name in names[start:start + 80])
+            Review.objects.create(song=self.song, user=self.omar, comment=text[:500])
+        self.assertContains(self.page(), ">@lina</a>", count=15)
+
 
 class UsernameTests(TestCase):
     def test_a_name_differing_only_in_letter_case_is_taken(self):
@@ -616,6 +639,7 @@ class DisplayNameTests(TestCase):
 
     def test_usernames_cannot_contain_an_at_sign(self):
         self.assertContains(self.save_profile(username="sa@ra"), "can&#x27;t contain @")
+        self.assertContains(self.save_profile(username=".."), "at least one letter or digit")
         form = RegistrationForm(data={"username": "a@b", "password1": "a-long-passphrase-42",
                                       "password2": "a-long-passphrase-42"}, language="en")
         self.assertFalse(form.is_valid())
@@ -625,3 +649,25 @@ class DisplayNameTests(TestCase):
         self.client.post(reverse("profile_photo"), {"username": "hacked"})
         self.sara.refresh_from_db()
         self.assertEqual(self.sara.username, "sara")
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+class SongFormTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_user("sara", password="correct-horse-battery"))
+        self.client.cookies["django_language"] = "en"
+
+    def submit(self, **fields):
+        return self.client.post(reverse("submit_song"), {"title": "T", "artist": "A", "genre": "بوب", **fields})
+
+    def test_the_year_must_make_sense(self):
+        for year in ("0", "1899", "3000"):
+            self.assertContains(self.submit(year=year), "The year must be between 1900 and")
+        self.assertRedirects(self.submit(year="1964"), reverse("home"))
+        self.assertRedirects(self.submit(), reverse("home"))
+
+    def test_image_errors_are_in_the_language_of_the_page(self):
+        with override_settings(MAX_IMAGE_PIXELS=50):
+            self.assertContains(self.submit(cover_image=png_upload()), "The image has too many pixels")
+            self.client.cookies["django_language"] = "ar"
+            self.assertContains(self.submit(cover_image=png_upload()), "أبعاد الصورة كبيرة")

@@ -123,8 +123,9 @@
   document.querySelectorAll("[data-thread]").forEach(function (thread) {
     var more = thread.querySelector(".replies-more");
     if (more) {
-      var target = location.hash && thread.querySelector(location.hash);
-      if (!(target && target.classList.contains("is-extra"))) {
+      // Not querySelector: an address ending in #123 or #؟ isn't a selector, and would stop this script.
+      var target = document.getElementById(location.hash.slice(1));
+      if (!(target && thread.contains(target) && target.classList.contains("is-extra"))) {
         thread.classList.add("is-collapsed");
         more.hidden = false;
       }

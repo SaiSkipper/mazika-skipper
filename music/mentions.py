@@ -13,6 +13,10 @@ from django.urls import reverse
 from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 
+# SQLite refuses one condition with more than 1000 parts, so a page that mentions more names than this
+# looks them up in several queries.
+NAMES_PER_QUERY = 200
+
 # A username as Django allows it (letters in any script, digits, . + - _), not ending in "."
 # so that "@sara." at the end of a sentence still means sara. Not preceded by a word
 # character, so e-mail addresses are left alone.
@@ -24,12 +28,14 @@ def mentioned_names(text):
 
 
 def find_accounts(names):
-    """Map each mentioned name, lowercased, to the username of its account, in one query."""
-    if not names:
-        return {}
-    match_any = reduce(or_, (Q(username__iexact=name) for name in names))
-    usernames = get_user_model().objects.filter(match_any).values_list("username", flat=True)
-    return {username.lower(): username for username in usernames}
+    """Map each mentioned name, lowercased, to the username of its account, in one query for any ordinary page."""
+    names = sorted({name.lower() for name in names})
+    accounts = {}
+    for start in range(0, len(names), NAMES_PER_QUERY):
+        match_any = reduce(or_, (Q(username__iexact=name) for name in names[start:start + NAMES_PER_QUERY]))
+        usernames = get_user_model().objects.filter(match_any).values_list("username", flat=True)
+        accounts.update({username.lower(): username for username in usernames})
+    return accounts
 
 
 def render_with_mentions(text, accounts):
