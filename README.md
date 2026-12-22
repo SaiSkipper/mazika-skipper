@@ -32,22 +32,27 @@ Python · Django 5.2 · SQLite · Pillow · django-axes · HTML · CSS · vanill
 
 ## Running it locally
 
-```bash
+In PowerShell on Windows:
+
+```powershell
+git clone https://github.com/SaiSkipper/mazika-skipper.git
+cd mazika-skipper
 python -m venv .venv
-.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-set DJANGO_DEBUG=1              # macOS/Linux: export DJANGO_DEBUG=1
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py seed_demo        # optional: demo listeners, songs and ratings
-python manage.py runserver
+.venv\Scripts\python -m pip install -r requirements.txt
+$env:DJANGO_DEBUG = "1"
+.venv\Scripts\python manage.py migrate
+.venv\Scripts\python manage.py createsuperuser
+.venv\Scripts\python manage.py seed_demo      # optional: demo listeners, songs and ratings
+.venv\Scripts\python manage.py runserver
 ```
+
+On macOS and Linux, write `.venv/bin/python` instead of `.venv\Scripts\python`, and `export DJANGO_DEBUG=1`.
 
 Then open http://127.0.0.1:8000. Approve submitted songs from http://127.0.0.1:8000/admin.
 
 `seed_demo` adds 14 songs, ratings, replies and three listeners with display names (`lina`, `omar`, `sara`, password `listen-to-the-story`), plus one song waiting for review so you can try approving it in the admin. It only runs with `DJANGO_DEBUG=1` and adds only what is missing.
 
-Run the tests with `python manage.py test music`. Set `DJANGO_SECRET_KEY` to any value, or `DJANGO_DEBUG=1`.
+Run the tests with `.venv\Scripts\python manage.py test music`. Set `DJANGO_SECRET_KEY` to any value, or `DJANGO_DEBUG=1`.
 
 ## Deployment settings
 
