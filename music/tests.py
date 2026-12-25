@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import URLError
@@ -702,8 +703,10 @@ class SleeveTests(TestCase):
     def test_the_crate_holds_the_chart_then_the_newest_without_repeats(self):
         rated = self.add("Rated")
         Review.objects.create(song=rated, user=get_user_model().objects.create_user("sara"), rating=5)
+        start = timezone.now()
         for n in range(12):
-            self.add(f"Song {n}")
+            # Written out, because songs added in a row can get the same time from a slow clock.
+            Song.objects.filter(pk=self.add(f"Song {n}").pk).update(created_at=start + timedelta(minutes=n))
         self.add("Pinned", featured=True)
         crate = [song.title for song in self.client.get(reverse("home")).context["crate"]]
         self.assertEqual(crate[:3], ["Pinned", "Rated", "Song 11"])
