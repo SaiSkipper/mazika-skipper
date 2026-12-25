@@ -1,0 +1,2 @@
+{# A song's picture: its cover, or a sleeve set in type when it has none. site.js looks for a missing one once. Expects `song`. #}
+{% load static music_extras %}{% if song.cover %}<img src="{{ song.thumb }}" alt="" loading="lazy" decoding="async">{% else %}<span class="cover-type {{ song.title|title_scale }}" style="{{ song.genre|genre_colours }}" aria-hidden="true"{% if song.status == "approved" and not song.preview.checked_at %} data-find="{% url 'song_preview' song.pk %}"{% endif %}><b dir="auto">{{ song.title }}</b><i dir="auto">{{ song.artist }}</i></span>{% endif %}

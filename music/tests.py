@@ -4,20 +4,26 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
+from urllib.error import URLError
 
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
 from django.db import connection
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
 from .forms import RegistrationForm
+from .genres import GENRE_LOOKS
 from .mentions import find_accounts, mentioned_names, render_with_mentions
-from .models import Profile, Review, ReviewReply, Song
+from .models import GENRE_CHOICES, Profile, Review, ReviewReply, Song, SongPreview
+from .previews import best_match, tone_of
 from .security import client_ip
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -319,7 +325,8 @@ class AdminReviewTests(TestCase):
 
     def test_a_status_changed_in_the_song_form_is_signed(self):
         self.client.post(reverse("admin:music_song_change", args=[self.song.pk]),
-                         {"title": "Waiting song", "artist": "A", "genre": "متنوع", "status": "approved"})
+                         {"title": "Waiting song", "artist": "A", "genre": "متنوع", "status": "approved",
+                          "preview-TOTAL_FORMS": 0, "preview-INITIAL_FORMS": 0})
         self.song.refresh_from_db()
         self.assertEqual((self.song.status, self.song.reviewed_by), ("approved", self.moderator))
         self.assertIsNotNone(self.song.reviewed_at)
@@ -671,3 +678,302 @@ class SongFormTests(TestCase):
             self.assertContains(self.submit(cover_image=png_upload()), "The image has too many pixels")
             self.client.cookies["django_language"] = "ar"
             self.assertContains(self.submit(cover_image=png_upload()), "أبعاد الصورة كبيرة")
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
+def contrast(one, other):
+    """The WCAG contrast ratio of two #rrggbb colours."""
+    def light(colour):
+        channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        red, green, blue = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    dark, bright = sorted([light(one), light(other)])
+    return (bright + 0.05) / (dark + 0.05)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class SleeveTests(TestCase):
+    def setUp(self):
+        self.client.cookies["django_language"] = "en"
+
+    def add(self, title, **fields):
+        return Song.objects.create(title=title, artist="A", status="approved", **fields)
+
+    def test_the_crate_holds_the_chart_then_the_newest_without_repeats(self):
+        rated = self.add("Rated")
+        Review.objects.create(song=rated, user=get_user_model().objects.create_user("sara"), rating=5)
+        for n in range(12):
+            self.add(f"Song {n}")
+        self.add("Pinned", featured=True)
+        crate = [song.title for song in self.client.get(reverse("home")).context["crate"]]
+        self.assertEqual(crate[:3], ["Pinned", "Rated", "Song 11"])
+        self.assertEqual(len(crate), 10)
+        self.assertEqual(len(set(crate)), 10)
+
+    def test_a_search_goes_straight_to_its_results(self):
+        self.add("Yellow", genre="روك")
+        for query in ({"q": "yel"}, {"genre": "روك"}):
+            page = self.client.get(reverse("home"), query)
+            self.assertNotContains(page, "data-crate")
+            self.assertContains(page, "1 song")
+
+    def test_sleeve_details_are_escaped(self):
+        song = self.add('"><script>x</script>', description="<b>story</b>")
+        page = self.client.get(reverse("song_detail", args=[song.pk]))
+        self.assertNotContains(page, "<script>x</script>")
+        self.assertContains(page, 'data-story="&lt;b&gt;story&lt;/b&gt;"')
+
+    def test_every_genre_has_colours_that_can_be_read(self):
+        self.assertEqual(set(GENRE_LOOKS), {value for value, _ in GENRE_CHOICES})
+        for genre, look in GENRE_LOOKS.items():
+            self.assertGreater(contrast(look.ground, look.ink), 4.5, genre)
+            self.assertGreater(contrast(look.room, "#ffffff"), 10, genre)
+
+    def test_signing_in_shows_a_song_with_a_cover_and_a_story(self):
+        self.add("No cover", description="A story")
+        self.assertNotContains(self.client.get(reverse("login")), "auth-story")
+        song = self.add("Yellow", description="My first concert")
+        SongPreview.objects.create(song=song, art_url="https://is1-ssl.mzstatic.com/a/1000x1000bb.jpg", tone="#312614")
+        page = self.client.get(reverse("login"))
+        self.assertContains(page, "My first concert")
+        self.assertContains(page, "--tone:#312614")
+        self.assertContains(page, "/600x600bb.jpg")
+
+    def test_a_listeners_own_picture_wins_over_the_records_cover(self):
+        song = self.add("Yellow", cover_url="https://example.com/mine.jpg", genre="روك")
+        SongPreview.objects.create(song=song, art_url="https://is1-ssl.mzstatic.com/a/1000x1000bb.jpg", tone="#312614")
+        self.assertEqual((song.cover, song.tone), ("https://example.com/mine.jpg", GENRE_LOOKS["روك"].room))
+
+    def test_the_rating_form_offers_five_stars_with_the_listeners_own_checked(self):
+        user = get_user_model().objects.create_user("sara")
+        song = self.add("Yellow")
+        Review.objects.create(song=song, user=user, rating=4)
+        self.client.force_login(user)
+        page = self.client.get(reverse("song_detail", args=[song.pk]))
+        self.assertContains(page, 'type="radio" name="rating"', count=5)
+        self.assertRegex(page.content.decode(), r'name="rating" value="4"[^>]* checked')
+
+
+def apple_result(title, artist, number=1, **extra):
+    return {
+        "trackName": title, "artistName": artist,
+        "previewUrl": f"https://audio-ssl.itunes.apple.com/{number}.m4a",
+        "trackViewUrl": f"https://music.apple.com/jo/album/x/1?i={number}", **extra,
+    }
+
+
+class PreviewMatchTests(SimpleTestCase):
+    """Playing nothing is fine. Playing somebody else's song is not."""
+
+    def match(self, title, artist, *results):
+        found = best_match(title, artist, results)
+        return found and found["trackName"]
+
+    def test_arabic_names_match_their_latin_spelling(self):
+        self.assertEqual(
+            self.match("نسم علينا الهوى", "فيروز", apple_result("Nassam Alayna El Hawa", "Fairouz")), "Nassam Alayna El Hawa")
+        self.assertEqual(self.match("أنت عمري", "أم كلثوم", apple_result("Anta Oumri", "Umm Kulthum")), "Anta Oumri")
+
+    def test_other_songs_and_other_singers_do_not_match(self):
+        self.assertIsNone(self.match("Nights", "Frank Ocean", apple_result("White Ferrari", "Frank Ocean")))
+        self.assertIsNone(self.match("Nights", "Frank Ocean", apple_result("Nights", "Blond Piano")))
+        self.assertIsNone(self.match("Yellow", "Coldplay", apple_result("Yell", "Coldplay")))
+        self.assertIsNone(self.match("نسم علينا الهوى", "فيروز", apple_result("Ya Mayela", "Fairouz")))
+
+    def test_the_original_wins_over_other_versions(self):
+        self.assertEqual(self.match(
+            "Yellow", "Coldplay", apple_result("Yellow (Live)", "Coldplay"), apple_result("Yellow", "Coldplay", 2)), "Yellow")
+
+    def test_a_longer_artist_name_still_matches(self):
+        self.assertEqual(
+            self.match("Take Five", "Dave Brubeck", apple_result("Take Five", "The Dave Brubeck Quartet")), "Take Five")
+
+    def test_only_apple_addresses_are_accepted(self):
+        for url in ("http://audio-ssl.itunes.apple.com/1.m4a", "https://apple.com.evil.test/1.m4a", "javascript:alert(1)", None):
+            self.assertIsNone(self.match("Yellow", "Coldplay", apple_result("Yellow", "Coldplay", previewUrl=url)), url)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class PreviewPageTests(TestCase):
+    def setUp(self):
+        self.song = Song.objects.create(title="Yellow", artist="Coldplay", description="x", status="approved")
+        self.url = reverse("song_preview", args=[self.song.pk])
+        self.addCleanup(cache.clear)
+
+    def test_found_once_then_remembered(self):
+        with patch("music.previews._ask", return_value=[apple_result("Yellow", "Coldplay", 7)]) as ask:
+            first, second = self.client.get(self.url).json(), self.client.get(self.url).json()
+        self.assertEqual(first["audio"], "https://audio-ssl.itunes.apple.com/7.m4a")
+        self.assertEqual(first, second)
+        self.assertEqual(ask.call_count, 1)
+
+    def test_a_missing_song_is_not_searched_again_on_every_visit(self):
+        with patch("music.previews._ask", return_value=[]) as ask:
+            self.assertEqual(self.client.get(self.url).json(), {"audio": "", "link": "", "cover": ""})
+            asked = ask.call_count
+            self.client.get(self.url)
+        self.assertEqual(ask.call_count, asked)
+
+    def test_when_apple_is_down_the_page_answers_and_tries_again_later(self):
+        with patch("music.previews._ask", side_effect=URLError("down")), self.assertLogs("music.previews", "WARNING"):
+            response = self.client.get(self.url)
+        self.assertEqual(response.json()["audio"], "")
+        self.assertNotIn("Cache-Control", response)
+        self.assertFalse(SongPreview.objects.exists())
+
+    def test_repeated_visits_do_not_keep_asking_while_apple_is_down(self):
+        with patch("music.previews._ask", side_effect=URLError("down")) as ask, self.assertLogs("music.previews", "WARNING"):
+            for _ in range(5):
+                self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertEqual(ask.call_count, 1)
+        cache.clear()  # a minute later
+        with patch("music.previews._ask", return_value=[apple_result("Yellow", "Coldplay", 7)]):
+            self.assertIn("7.m4a", self.client.get(self.url).json()["audio"])
+
+    def test_a_cover_with_absurd_dimensions_does_not_break_the_page(self):
+        found = apple_result("Yellow", "Coldplay", artworkUrl100="https://is1-ssl.mzstatic.com/a/100x100bb.jpg")
+        with (patch("music.previews._ask", return_value=[found]), patch("music.previews.urlopen", return_value=io.BytesIO(b"")),
+              patch("music.previews.Image.open", side_effect=Image.DecompressionBombError), self.assertLogs("music.previews", "WARNING")):
+            self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_a_corrected_title_is_searched_again(self):
+        with patch("music.previews._ask", return_value=[apple_result("Yellow", "Coldplay", 7), apple_result("Clocks", "Coldplay", 8)]):
+            self.client.get(self.url)
+            Song.objects.filter(pk=self.song.pk).update(title="Clocks")
+            self.assertIn("8.m4a", self.client.get(self.url).json()["audio"])
+
+    def test_a_link_from_the_admin_picks_the_song(self):
+        SongPreview.objects.create(song=self.song, apple_url="https://music.apple.com/jo/album/x/1?i=55")
+        with patch("music.previews._ask", return_value=[apple_result("Another name", "Coldplay", 55)]) as ask:
+            self.assertIn("55.m4a", self.client.get(self.url).json()["audio"])
+        self.assertEqual(ask.call_args.kwargs["id"], "55")
+
+    def test_the_cover_is_kept_with_a_dark_colour_from_it(self):
+        picture = io.BytesIO()
+        Image.new("RGB", (100, 100), "#ffcc00").save(picture, "PNG")
+        found = apple_result("Yellow", "Coldplay", artworkUrl100="https://is1-ssl.mzstatic.com/a/100x100bb.jpg")
+        with patch("music.previews._ask", return_value=[found]), patch("music.previews.urlopen", return_value=io.BytesIO(picture.getvalue())):
+            self.assertEqual(self.client.get(self.url).json()["cover"], "https://is1-ssl.mzstatic.com/a/1000x1000bb.jpg")
+        self.song.refresh_from_db()
+        self.assertGreater(contrast(self.song.tone, "#ffffff"), 10)
+        self.assertContains(self.client.get(reverse("song_detail", args=[self.song.pk])), "/600x600bb.jpg")
+
+    def test_a_cover_from_another_address_is_ignored(self):
+        found = apple_result("Yellow", "Coldplay", artworkUrl100="https://evil.test/100x100bb.jpg")
+        with patch("music.previews._ask", return_value=[found]), patch("music.previews.urlopen") as ask:
+            self.assertEqual(self.client.get(self.url).json()["cover"], "")
+        ask.assert_not_called()
+
+    def test_every_page_colour_is_dark_enough_for_white_text(self):
+        for colour in ("#ffffff", "#000000", "#ff0000", "#ffff00", "#00ff00", "#00ffff", "#0000ff", "#ff00ff", "#808080"):
+            self.assertGreater(contrast(tone_of(Image.new("RGB", (100, 100), colour)), "#ffffff"), 9, colour)
+
+    def test_unpublished_songs_have_no_preview(self):
+        Song.objects.filter(pk=self.song.pk).update(status="pending")
+        with patch("music.previews._ask") as ask:
+            self.assertEqual(self.client.get(self.url).status_code, 404)
+        ask.assert_not_called()
+
+    def test_changing_the_link_in_the_admin_forgets_the_old_sound(self):
+        preview = SongPreview.objects.create(
+            song=self.song, audio_url="https://audio-ssl.itunes.apple.com/7.m4a", checked_at=timezone.now())
+        self.client.force_login(get_user_model().objects.create_superuser("boss", password="x"))
+        page = reverse("admin:music_song_change", args=[self.song.pk])
+        form = self.client.get(page).context["adminform"].form
+        data = {name: form[name].value() or "" for name in form.fields if name != "cover_image"}
+        data.update({
+            "preview-TOTAL_FORMS": 1, "preview-INITIAL_FORMS": 1, "preview-0-id": preview.pk, "preview-0-song": self.song.pk,
+            "preview-0-apple_url": "https://music.apple.com/jo/album/x/1?i=9"})
+        response = self.client.post(page, data)
+        self.assertEqual(response.status_code, 302, response.context and response.context["errors"])
+        preview.refresh_from_db()
+        self.assertEqual((preview.audio_url, preview.checked_at), ("", None))
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class ReactionTests(TestCase):
+    def setUp(self):
+        self.song = Song.objects.create(title="Yellow", artist="Coldplay", description="x", status="approved")
+        self.user = get_user_model().objects.create_user("lina", password="correct-horse-battery")
+        self.url = reverse("react_to_song", args=[self.song.pk])
+
+    def react(self, kind, **headers):
+        return self.client.post(self.url, {"kind": kind}, headers=headers)
+
+    def kinds(self):
+        return list(self.song.reactions.values_list("user__username", "kind"))
+
+    def test_choose_change_and_take_back(self):
+        self.client.force_login(self.user)
+        self.assertRedirects(self.react("like"), reverse("song_detail", args=[self.song.pk]))
+        self.assertEqual(self.kinds(), [("lina", "like")])
+        self.react("meh")
+        self.assertEqual(self.kinds(), [("lina", "meh")])
+        self.react("meh")
+        self.assertEqual(self.kinds(), [])
+
+    def test_a_script_gets_everyones_counts_and_its_own_choice(self):
+        other = get_user_model().objects.create_user("omar", password="correct-horse-battery")
+        self.song.reactions.create(user=other, kind="ok")
+        self.client.force_login(self.user)
+        answer = self.react("ok", accept="application/json").json()["reactions"]
+        self.assertEqual([item["kind"] for item in answer], ["like", "ok", "meh", "dislike"])
+        self.assertEqual(answer[1], {"kind": "ok", "count": 2, "mine": True})
+        self.assertEqual(answer[0], {"kind": "like", "count": 0, "mine": False})
+
+    def test_what_is_refused(self):
+        self.assertIn(reverse("login"), self.react("like").url)
+        self.client.force_login(self.user)
+        self.assertEqual(self.react("love").status_code, 400)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        Song.objects.filter(pk=self.song.pk).update(status="pending")
+        self.assertEqual(self.react("like").status_code, 404)
+        self.assertEqual(self.kinds(), [])
+
+    def test_buttons_on_the_home_and_song_pages(self):
+        self.song.reactions.create(user=self.user, kind="dislike")
+        pages = [reverse("home"), reverse("song_detail", args=[self.song.pk])]
+        for page in pages:
+            response = self.client.get(page)
+            self.assertNotContains(response, self.url)
+            self.assertContains(response, f"{reverse('login')}?next={reverse('song_detail', args=[self.song.pk])}")
+        self.client.force_login(self.user)
+        for page in pages:
+            response = self.client.get(page)
+            self.assertContains(response, self.url)
+            self.assertContains(response, 'aria-pressed="true"', count=1)
+
+    def test_reactions_do_not_touch_the_star_average(self):
+        self.song.reviews.create(user=self.user, rating=5)
+        self.song.reactions.create(user=self.user, kind="dislike")
+        self.assertEqual(self.client.get(reverse("song_detail", args=[self.song.pk])).context["song"].rating_avg, 5)
+
+    def test_more_songs_need_no_more_queries(self):
+        self.client.force_login(self.user)
+        with CaptureQueriesContext(connection) as one_song:
+            self.client.get(reverse("home"))
+        for number in range(5):
+            song = Song.objects.create(title=f"Song {number}", artist="A", status="approved", genre=self.song.genre)
+            song.reactions.create(user=self.user, kind="like")
+        with CaptureQueriesContext(connection) as six_songs:
+            self.client.get(reverse("home"))
+        self.assertEqual(len(one_song), len(six_songs))
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class ShareButtonTests(TestCase):
+    def test_visitors_see_it_and_come_back_to_it_after_signing_up(self):
+        submit = reverse("submit_song")
+        self.assertContains(self.client.get(reverse("song_detail", args=[
+            Song.objects.create(title="T", artist="A", status="approved").pk])), f'href="{submit}"', count=1)
+        login = self.client.get(submit, follow=True)
+        self.assertContains(login, f"{reverse('register')}?next={submit}")
+        response = self.client.post(reverse("register"), {
+            "username": "newcomer", "password1": "correct-horse-battery", "password2": "correct-horse-battery", "next": submit})
+        self.assertRedirects(response, submit)
+
+    def test_signing_up_never_leads_to_another_site(self):
+        response = self.client.post(reverse("register") + "?next=https://evil.test/", {
+            "username": "newcomer", "password1": "correct-horse-battery", "password2": "correct-horse-battery",
+            "next": "//evil.test/"})
+        self.assertRedirects(response, reverse("home"))

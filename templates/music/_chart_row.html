@@ -1,8 +1,8 @@
-{# One song in the home page chart. `rank` is empty for a song a moderator pinned. #}
+{% load music_extras %}{# One song in the home page chart. `rank` is empty for a song a moderator pinned. #}
 <li>
   <a class="chart-row{% if not rank %} is-pinned{% endif %}" href="{% url 'song_detail' song.pk %}">
-    <span class="chart-rank{% if rank == 1 %} is-top{% endif %}">{% if rank %}{{ rank }}{% else %}<span class="on-air" aria-hidden="true"></span>{% endif %}</span>
-    <span class="chart-cover">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="" loading="lazy">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="" loading="lazy">{% else %}<span aria-hidden="true">{{ song.title|first }}</span>{% endif %}</span>
+    <span class="chart-cover">{% include "music/_cover.html" %}</span>
+    <span class="chart-rank">{{ rank|default:"" }}</span>
     <span class="chart-text">
       <b dir="auto">{{ song.title }}</b>
       <span><bdi>{{ song.artist }}</bdi></span>

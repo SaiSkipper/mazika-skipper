@@ -1,1 +1,20 @@
-{% extends 'base.html' %}{% block title %}{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}دخول — مازيكا سكيبر{% else %}Log in — Mazika Skipper{% endif %}{% endblock %}{% block content %}<section class="auth-card"><h1>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}أهلًا بعودتك.{% else %}Welcome back.{% endif %}</h1><p>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}سجّل دخولك وشاركنا اكتشافاتك.{% else %}Log in and share your discoveries.{% endif %}</p><form method="post">{% csrf_token %}{{ form.as_p }}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}<button class="button button-dark full-button">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}دخول{% else %}Log in{% endif %}</button></form><p class="auth-switch">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}ما عندك حساب؟ <a href="{% url 'register' %}">أنشئ حساب جديد</a>{% else %}New to Mazika Skipper? <a href="{% url 'register' %}">Create an account</a>{% endif %}</p></section>{% endblock %}
+{% extends 'base.html' %}
+{% load music_extras %}
+{% block title %}{% if is_ar %}دخول — مازيكا سكيبر{% else %}Log in — Mazika Skipper{% endif %}{% endblock %}
+{% block tone %}{% story_to_show as song %}{% if song %}{{ song.tone }}{% else %}#321520{% endif %}{% endblock %}
+{% block content %}
+{% story_to_show as song %}
+<section class="auth wrap">
+  {% include "registration/_story.html" %}
+  <div class="auth-form">
+    <h1>{% if is_ar %}دخول{% else %}Log in{% endif %}</h1>
+    <p>{% if is_ar %}عشان تقيّم الأغاني، وتردّ على الناس، وتشارك حكايتك.{% else %}To rate songs, answer other listeners and share your own story.{% endif %}</p>
+    <form method="post">{% csrf_token %}
+      {{ form.as_p }}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <button class="button button-dark full-button">{% if is_ar %}ادخل{% else %}Log in{% endif %}</button>
+    </form>
+    <p class="auth-switch">{% if is_ar %}ما عندك حساب؟{% else %}No account yet?{% endif %} <a href="{% url 'register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">{% if is_ar %}أنشئ واحد{% else %}Create one{% endif %}</a></p>
+  </div>
+</section>
+{% endblock %}

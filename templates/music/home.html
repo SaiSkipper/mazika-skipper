@@ -1,51 +1,84 @@
 {% extends 'base.html' %}
-{% load music_extras %}
+{% load static music_extras %}
 {% block title %}{% if is_ar %}مازيكا سكيبر — حكايات أغانيكم{% else %}Mazika Skipper — Songs and stories{% endif %}{% endblock %}
+{% block tone %}{% if crate %}{{ crate.0.tone }}{% else %}#321520{% endif %}{% endblock %}
+{% block page_tone %}{% if crate %}{{ crate.0.tone }}{% else %}#321520{% endif %}{% endblock %}
 {% block content %}
+{% if browsing %}
 <section class="hero">
-  <div class="hero-inner">
-    <div class="hero-copy">
-      {% if is_ar %}<h1>أغنية بتحبها؟ احكيلنا حكايتها.</h1>
-      <p>شاركنا أغنيتك المفضلة وشو بتعني لك. بعد ما يوافق عليها المشرف، بتوصل حكايتها لكل اللي بحبوا الموسيقى.</p>
-      {% else %}<h1>Love a song? Tell us its story.</h1>
-      <p>Share a song you love and what it means to you. Once a moderator approves it, your story reaches everyone here.</p>{% endif %}
-      <form class="search" method="get" role="search">
-        <input name="q" value="{{ query }}" placeholder="{% if is_ar %}ابحث عن أغنية أو فنان{% else %}Search songs or artists{% endif %}" aria-label="{% if is_ar %}ابحث عن أغنية أو فنان{% else %}Search songs or artists{% endif %}">
-        {% if selected_genre %}<input type="hidden" name="genre" value="{{ selected_genre }}">{% endif %}
-        <button type="submit">{% if is_ar %}ابحث{% else %}Search{% endif %}</button>
-      </form>
-    </div>
-
-    {% if pinned or top_rated %}
-    <aside class="chart" aria-labelledby="chart-title">
-      <h2 id="chart-title">{% if is_ar %}الأعلى تقييمًا{% else %}Top rated{% endif %}</h2>
-      <ol class="chart-list">
-        {% for song in pinned %}{% include "music/_chart_row.html" with rank=None %}{% endfor %}
-        {% for song in top_rated %}{% include "music/_chart_row.html" with rank=forloop.counter %}{% endfor %}
-      </ol>
-    </aside>
-    {% endif %}
+  <div class="hero-copy">
+    <h1>{% if is_ar %}أغاني، وحكايات الناس اللي بتحبها.{% else %}Songs, and the stories of people who love them.{% endif %}</h1>
   </div>
+    {% if crate %}
+    <section class="crate" data-crate aria-label="{% if is_ar %}أغاني للاستماع{% else %}Songs to hear{% endif %}">
+      <div class="crate-stage"><canvas class="scene" aria-hidden="true"></canvas></div>
+      <div class="crate-deck">
+        {# Every song is here as plain HTML. The 3D crate reads these, then shows the caption of the front one. #}
+        <ol class="crate-list" aria-live="polite">
+          {% for song in crate %}
+          <li class="crate-item{% if forloop.first %} is-active{% endif %}" {% sleeve_data song %} data-preview="{% url 'song_preview' song.pk %}">
+            <span class="crate-cover">{% include "music/_cover.html" %}</span>
+            <div class="crate-caption">
+              <a class="crate-title" href="{% url 'song_detail' song.pk %}" dir="auto">{{ song.title }}</a>
+              <span class="crate-artist"><bdi>{{ song.artist }}</bdi>{% if song.year %}{% if is_ar %}، {% else %}, {% endif %}{{ song.year }}{% endif %}</span>
+              {% if song.description %}<p class="crate-story" dir="auto">{{ song.description|truncatewords:26 }}</p>{% endif %}
+              {% include "music/_reactions.html" %}
+            </div>
+          </li>
+          {% endfor %}
+        </ol>
+        <div class="crate-controls">
+          <p class="sound-note"><span data-sound-note role="status" {% if is_ar %}data-loading="لحظة، عم نجيب الأغنية..." data-playing="30 ثانية من" data-ended="خلص المقطع" data-missing="ما في مقطع لهالأغنية، جرّب اللي بعدها" data-failed="ما اشتغل الصوت، جرّب كمان مرة"{% else %}data-loading="Getting the song..." data-playing="30 seconds from" data-ended="The preview has ended" data-missing="No preview for this song. Try the next one" data-failed="The sound didn't start. Try again"{% endif %}></span> <a data-sound-link hidden target="_blank" rel="noopener noreferrer">Apple Music</a></p>
+          <div class="crate-buttons">
+            <button class="skip sound" type="button" data-sound data-state="off" hidden data-play="{% if is_ar %}شغّل الأغنية{% else %}Play the song{% endif %}" data-stop="{% if is_ar %}اطفي الأغنية{% else %}Turn the song off{% endif %}" aria-label="{% if is_ar %}شغّل الأغنية{% else %}Play the song{% endif %}">
+              <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="29"/><circle class="ring" data-ring cx="32" cy="32" r="29" pathLength="1"/><path class="sign-play" d="M26 21.5v21l17-10.5z"/><path class="sign-stop" d="M23.5 22h5.5v20h-5.5zM35 22h5.5v20H35z"/></svg>
+            </button>
+            <button class="skip skip-back" type="button" data-skip="-1" hidden aria-label="{% if is_ar %}الأغنية اللي قبلها{% else %}Previous song{% endif %}">{% include "music/_skip_icon.html" %}</button>
+            <button class="skip skip-next" type="button" data-skip="1" hidden aria-label="{% if is_ar %}سكيب، الأغنية اللي بعدها{% else %}Skip to the next song{% endif %}">{% if is_ar %}سكيب{% else %}Skip{% endif %}{% include "music/_skip_icon.html" %}</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+</section>
 
+{% if pinned or top_rated %}
+<section class="chart wrap" aria-labelledby="chart-title">
+  <h2 id="chart-title">{% if is_ar %}الأعلى تقييمًا{% else %}Top rated{% endif %}</h2>
+  <ol class="chart-list">
+    {% for song in pinned %}{% include "music/_chart_row.html" with rank=None %}{% endfor %}
+    {% for song in top_rated %}{% include "music/_chart_row.html" with rank=forloop.counter %}{% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% else %}
+<section class="results-head wrap">
+  <h1>{% if query %}{% if is_ar %}نتائج «<bdi>{{ query }}</bdi>»{% else %}Results for “<bdi>{{ query }}</bdi>”{% endif %}{% else %}{{ selected_genre|genre_name:LANGUAGE_CODE }}{% endif %}</h1>
+  {% if songs %}<p class="results-count">{% include "music/_song_count.html" with n=page.paginator.count %}</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="collection wrap" id="songs">
+  <div class="collection-top">
+  {% if songs %}
+  <h2 class="collection-heading{% if not browsing %} visually-hidden{% endif %}">{% if browsing %}{% if is_ar %}كل الأغاني{% else %}All songs{% endif %}<span>{% include "music/_song_count.html" with n=page.paginator.count %}</span>{% elif is_ar %}الأغاني{% else %}Songs{% endif %}</h2>
+  {% endif %}
+  {% include "music/_search.html" %}
+  </div>
   {% if all_genres %}
   <nav class="genres" aria-label="{% if is_ar %}اختر النوع الموسيقي{% else %}Choose a genre{% endif %}">
     <a class="genre-chip" href="?{% if query %}q={{ query|urlencode }}{% endif %}"{% if not selected_genre %} aria-current="true"{% endif %}>{% if is_ar %}الكل{% else %}All{% endif %}</a>
     {% for item in all_genres %}<a class="genre-chip" href="?genre={{ item.genre|urlencode }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if item.genre == selected_genre %} aria-current="true"{% endif %}>{{ item.genre|genre_name:LANGUAGE_CODE }}<small>{{ item.count }}</small></a>{% endfor %}
   </nav>
   {% endif %}
-</section>
-
-<section class="collection">
-  {% if query %}<p class="result-note">{% if is_ar %}نتائج البحث عن «{{ query }}»{% else %}Results for “{{ query }}”{% endif %} <a href="?{% if selected_genre %}genre={{ selected_genre|urlencode }}{% endif %}">{% if is_ar %}مسح البحث{% else %}Clear search{% endif %}</a></p>{% endif %}
   {% if songs %}
-  <h2 class="collection-heading">{% if selected_genre %}{{ selected_genre|genre_name:LANGUAGE_CODE }}{% elif query %}{% if is_ar %}نتائج البحث{% else %}Search results{% endif %}{% elif is_ar %}كل الأغاني{% else %}All songs{% endif %}{% with n=page.paginator.count %}<span>{% if is_ar %}{% if n == 1 %}أغنية واحدة{% elif n == 2 %}أغنيتين{% elif n <= 10 %}{{ n }} أغاني{% else %}{{ n }} أغنية{% endif %}{% else %}{{ n }} song{{ n|pluralize }}{% endif %}</span>{% endwith %}</h2>
   <div class="song-grid">
     {% for song in songs %}
     <a class="song-card" href="{% url 'song_detail' song.pk %}">
-      <span class="cover">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="" loading="lazy">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="" loading="lazy">{% else %}<span class="cover-type {% cycle 'tone-night' 'tone-plum' 'tone-teal' 'tone-amber' %}" aria-hidden="true"><b dir="auto">{{ song.title }}</b><i dir="auto">{{ song.artist }}</i></span>{% endif %}</span>
+      <span class="sleeve"><span class="disc"></span><span class="cover">{% include "music/_cover.html" %}</span></span>
       <span class="song-title" dir="auto">{{ song.title }}</span>
       <span class="song-artist"><bdi>{{ song.artist }}</bdi>{% if song.year %}{% if is_ar %}، {% else %}, {% endif %}{{ song.year }}{% endif %}</span>
-      <span class="song-foot">{% if not selected_genre %}<span class="song-genre">{{ song.genre|genre_name:LANGUAGE_CODE }}</span>{% endif %}{% if song.rating_avg %}<span class="stars" aria-label="{% if is_ar %}التقييم{% else %}Rating{% endif %} {{ song.rating_avg|floatformat:1 }}">★ {{ song.rating_avg|floatformat:1 }}</span>{% endif %}</span>
+      <span class="song-foot">{% if song.rating_avg %}<span class="stars" aria-label="{% if is_ar %}التقييم{% else %}Rating{% endif %} {{ song.rating_avg|floatformat:1 }}">★ {{ song.rating_avg|floatformat:1 }}</span>{% endif %}{% if song.likes %}<span class="card-likes" title="{% if is_ar %}لايكات{% else %}Likes{% endif %}">{% include "music/_reaction_icon.html" with kind="like" %}<span class="visually-hidden">{% if is_ar %}لايكات{% else %}Likes{% endif %} </span>{{ song.likes }}</span>{% endif %}</span>
     </a>
     {% endfor %}
   </div>
@@ -65,17 +98,15 @@
     {% else %}
       <h2>{% if is_ar %}لسا ما في أغاني منشورة{% else %}No songs published yet{% endif %}</h2>
       <p>{% if is_ar %}كن أول واحد يشارك أغنيته المفضلة.{% else %}Be the first to share a favorite song.{% endif %}</p>
-      <a class="button button-dark" href="{% url 'submit_song' %}">{% if is_ar %}أضف أغنية{% else %}Submit a song{% endif %}</a>
+      <a class="button button-dark" href="{% url 'submit_song' %}">{% if is_ar %}شارك أغنية{% else %}Share a song{% endif %}</a>
     {% endif %}
   </div>
   {% endif %}
 </section>
 
-<section class="dedicate">
-  <div class="dedicate-inner">
-    <h2>{% if is_ar %}عندك أغنية إلها حكاية؟{% else %}Got a song with a story?{% endif %}</h2>
-    <p>{% if is_ar %}اكتب ليش بتحبها، وارفع صورتها، وإحنا منوصّلها للناس.{% else %}Write why you love it, add an image, and we'll share it with everyone.{% endif %}</p>
-    <a class="button button-accent" href="{% url 'submit_song' %}">{% if is_ar %}أضف أغنية{% else %}Submit a song{% endif %}</a>
-  </div>
+<section class="dedicate wrap">
+  <h2>{% if is_ar %}في أغنية بترجّعك لمكان؟ احكيلنا وين.{% else %}Which song takes you back somewhere? Tell us where.{% endif %}</h2>
+  <a class="button button-accent" href="{% url 'submit_song' %}">{% if is_ar %}شارك أغنية{% else %}Share a song{% endif %}</a>
 </section>
 {% endblock %}
+{% block scripts %}{% if crate %}<script type="module" src="{% static 'music/3d/crate.js' %}?v=8" onerror="document.querySelector('[data-crate]').classList.add('is-flat')"></script>{% endif %}{% endblock %}

@@ -1,29 +1,36 @@
 {% extends 'base.html' %}
-{% load music_extras %}
+{% load static music_extras %}
 {% block description %}{% if song.description %}{{ song.description|truncatewords:30 }}{% else %}{{ song.title }} — {{ song.artist }}{% endif %}{% endblock %}
 {% block title %}{{ song.title }} — {% if is_ar %}مازيكا سكيبر{% else %}Mazika Skipper{% endif %}{% endblock %}
+{% block tone %}{{ song.tone }}{% endblock %}
+{% block page_tone %}{{ song.tone }}{% endblock %}
 {% block content %}
-<section class="detail-wrap">
-  <a class="back-link" href="{% url 'home' %}">{% if is_ar %}رجوع لكل الأغاني{% else %}Back to all songs{% endif %}</a>
-
-  <div class="detail-hero">
-    <div class="detail-cover">{% if song.cover_image %}<img src="{{ song.cover_image.url }}" alt="">{% elif song.cover_url %}<img src="{{ song.cover_url }}" alt="">{% else %}<span class="cover-type tone-plum" aria-hidden="true"><b dir="auto">{{ song.title }}</b><i dir="auto">{{ song.artist }}</i></span>{% endif %}</div>
-    <div class="detail-copy">
-      <a class="genre-tag" href="{% url 'home' %}?genre={{ song.genre|urlencode }}">{{ song.genre|genre_name:LANGUAGE_CODE }}</a>
+<section class="detail-hero wrap" data-scene>
+  <div class="detail-stage" data-sleeve {% sleeve_data song %}>
+    <canvas class="scene" aria-hidden="true"></canvas>
+    <div class="detail-cover">{% include "music/_cover.html" %}</div>
+  </div>
+  <div class="detail-copy">
       <h1 dir="auto">{{ song.title }}</h1>
       <p class="detail-artist"><bdi>{{ song.artist }}</bdi>{% if song.year %}{% if is_ar %}، {% else %}, {% endif %}{{ song.year }}{% endif %}</p>
       <div class="detail-facts">
-        <span class="detail-rating"><b>★ {% if song.rating_avg %}{{ song.rating_avg|floatformat:1 }}{% else %}—{% endif %}</b> {% if is_ar %}تقييم المستمعين{% else %}listener rating{% endif %}</span>
+        <a class="genre-tag" href="{% url 'home' %}?genre={{ song.genre|urlencode }}">{{ song.genre|genre_name:LANGUAGE_CODE }}</a>
+        {% if song.rating_avg %}<span class="detail-rating" title="{% if is_ar %}تقييم المستمعين{% else %}Listener rating{% endif %}"><b>★ {{ song.rating_avg|floatformat:1 }}</b></span>{% endif %}
         {% if song.submitted_by %}<span class="story-author">{% if is_ar %}شاركها{% else %}Shared by{% endif %} <a href="{% url 'public_profile' song.submitted_by.username %}" dir="auto">{{ song.submitted_by|shown_name }}</a></span>{% endif %}
       </div>
+      {% include "music/_reactions.html" %}
+      <div class="detail-actions">
       {% if song.song_url %}
       <a class="button button-accent listen" href="{{ song.song_url }}" target="_blank" rel="noopener noreferrer">{% if is_ar %}استمع للأغنية{% else %}Listen to the song{% endif %}</a>
       {% else %}
       <a class="button button-accent listen" href="https://www.youtube.com/results?search_query={{ song.artist|urlencode }}+{{ song.title|urlencode }}" target="_blank" rel="noopener noreferrer">{% if is_ar %}ابحث عنها على YouTube{% else %}Find it on YouTube{% endif %}</a>
       {% endif %}
-    </div>
+      <button class="button button-ghost" type="button" data-flip hidden data-back="{% if is_ar %}اقلب الغلاف{% else %}Flip the sleeve{% endif %}" data-front="{% if is_ar %}رجّع الوجه{% else %}Back to the front{% endif %}">{% if is_ar %}اقلب الغلاف{% else %}Flip the sleeve{% endif %}</button>
+      </div>
   </div>
+</section>
 
+<section class="detail-wrap wrap">
   <figure class="story" data-expandable-description>
     <figcaption>{% if is_ar %}الحكاية{% else %}The story{% endif %}{% if song.submitted_by %} <span>{% if is_ar %}بقلم{% else %}by{% endif %} <bdi>{{ song.submitted_by|shown_name }}</bdi></span>{% endif %}</figcaption>
     <blockquote><p dir="auto">{% if song.description %}{{ song.description|linebreaksbr }}{% elif is_ar %}ما انضافت حكاية لهالأغنية لسا.{% else %}No story has been added for this song yet.{% endif %}</p></blockquote>
@@ -106,7 +113,12 @@
       <p>{% if is_ar %}قيّمها واكتب رأيك، وساعد غيرك يكتشفها.{% else %}Rate it and help others discover it.{% endif %}</p>
       {% endif %}
       {% if user.is_authenticated %}
-      <form method="post" action="{% url 'add_review' song.pk %}">{% csrf_token %}{{ form.as_p }}<button class="button button-dark full-button" type="submit">{% if own_review %}{% if is_ar %}حدّث تقييمي{% else %}Update my rating{% endif %}{% elif is_ar %}احفظ تقييمي{% else %}Save my rating{% endif %}</button></form>
+      <form method="post" action="{% url 'add_review' song.pk %}">{% csrf_token %}
+        <fieldset class="star-picker"><legend>{{ form.rating.label }}</legend>
+          <div>{% for star in form.rating %}<label title="{{ star.choice_label }}">{{ star.tag }}<span aria-hidden="true">★</span><span class="visually-hidden">{{ star.choice_label }}</span></label>{% endfor %}</div>
+        </fieldset>
+        <p>{{ form.comment.label_tag }}{{ form.comment }}</p>
+        <button class="button button-dark full-button" type="submit">{% if own_review %}{% if is_ar %}حدّث تقييمي{% else %}Update my rating{% endif %}{% elif is_ar %}احفظ تقييمي{% else %}Save my rating{% endif %}</button></form>
       {% else %}
       <a class="button button-dark full-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% if is_ar %}سجّل دخولك لتقيّم وتردّ{% else %}Log in to rate and reply{% endif %}</a>
       {% endif %}
@@ -115,6 +127,7 @@
 </section>
 {% endblock %}
 {% block scripts %}
+<script type="module" src="{% static 'music/3d/single.js' %}?v=8"></script>
 <script>
 (function () {
   var more = "{% if is_ar %}اقرأ المزيد{% else %}Read more{% endif %}";

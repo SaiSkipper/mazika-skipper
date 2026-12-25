@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from .models import GENRE_EN, Profile, Review, ReviewReply, Song
+from .models import GENRE_EN, Profile, Review, ReviewReply, Song, SongPreview, SongReaction
 from .text import bilingual, in_language
 
 admin.site.site_header = bilingual("إدارة مازيكا سكيبر", "Mazika Skipper admin")
@@ -21,6 +21,20 @@ STATUS_TEXT = {
 }
 
 
+@admin.register(SongReaction)
+class SongReactionAdmin(admin.ModelAdmin):
+    list_display = ("song", "user", "kind", "created_at")
+    list_filter = ("kind",)
+    search_fields = ("song__title", "song__artist", "user__username")
+    list_select_related = ("song", "user")
+    raw_id_fields = ("song", "user")
+
+
+class SongPreviewInline(admin.StackedInline):
+    model = SongPreview
+    fields = ("apple_url",)
+
+
 @admin.register(Song)
 class SongAdmin(admin.ModelAdmin):
     list_display = ("title", "artist", "genre_label", "status_badge", "submitted_by", "review_buttons", "pin_button")
@@ -29,6 +43,7 @@ class SongAdmin(admin.ModelAdmin):
     search_fields = ("title", "artist", "genre")
     readonly_fields = ("submitted_by", "reviewed_by", "reviewed_at", "created_at")
     list_select_related = ("submitted_by",)
+    inlines = (SongPreviewInline,)
     actions = ("approve_requests", "reject_requests", "pin_songs", "unpin_songs")
 
     def save_model(self, request, song, form, change):
@@ -36,6 +51,13 @@ class SongAdmin(admin.ModelAdmin):
         if "status" in form.changed_data and song.status != "pending":
             song.reviewed_by, song.reviewed_at = request.user, timezone.now()
         super().save_model(request, song, form, change)
+
+    def save_formset(self, request, form, formset, change):
+        """A new Apple Music link is looked up again the next time the song is played."""
+        super().save_formset(request, form, formset, change)
+        if formset.model is SongPreview:
+            changed = [inline.instance.pk for inline in formset.forms if "apple_url" in inline.changed_data and inline.instance.pk]
+            SongPreview.objects.filter(pk__in=changed).update(audio_url="", checked_at=None)
 
     def get_urls(self):
         review = path("<int:pk>/review/<str:decision>/", self.admin_site.admin_view(self.review_view),

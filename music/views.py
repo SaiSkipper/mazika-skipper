@@ -3,10 +3,12 @@ from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, Prefetch, Q
+from django.db.models import Avg, Count, Prefetch, Q, prefetch_related_objects
+from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_GET, require_POST
 
 from .forms import (
     CommentForm,
@@ -18,10 +20,13 @@ from .forms import (
     UsernameForm,
 )
 from .mentions import find_accounts, mentioned_names
-from .models import Profile, Review, ReviewReply, Song
+from .models import REACTIONS, Profile, Review, ReviewReply, Song
+from .previews import preview_for
+from .reactions import add_reactions, react
 
 SONGS_PER_PAGE = 12
 CHART_SIZE = 5
+CRATE_SIZE = 10
 
 
 def _language(request):
@@ -42,14 +47,20 @@ def home(request):
     if genre:
         songs = songs.filter(genre=genre)
     # The rating annotation drops the model's default ordering, so it is restated for stable pages.
-    songs = songs.select_related("submitted_by").order_by(*Song._meta.ordering)
+    songs = songs.select_related("submitted_by", "preview").order_by(*Song._meta.ordering)
     page = Paginator(songs, SONGS_PER_PAGE).get_page(request.GET.get("page"))
     approved = Song.objects.filter(status="approved")
     # Every genre that has approved songs, unaffected by the current filter, for the genre tabs.
     all_genres = list(approved.order_by("genre").values("genre").annotate(count=Count("id")))
     pinned, top_rated = top_chart(approved)
+    # The crate and the chart open the home page; a search or a genre goes straight to its results.
+    browsing = not query and not genre
+    crate = fill_crate(approved, pinned + top_rated) if browsing else []
+    songs_here = list(page.object_list)
+    add_reactions(crate + songs_here, request.user)
     return render(request, "music/home.html", {
-        "songs": page.object_list, "page": page, "all_genres": all_genres,
+        "crate": crate, "browsing": browsing,
+        "songs": songs_here, "page": page, "all_genres": all_genres,
         "selected_genre": genre, "query": query, "pinned": pinned, "top_rated": top_rated,
     })
 
@@ -59,13 +70,22 @@ def top_chart(approved):
     best-rated songs fill the rest. A song needs at least one rating to rank,
     and ties go to the song more listeners rated."""
     # Count counts ratings only: comments without stars have no rating.
-    songs = approved.annotate(rating_avg=Avg("reviews__rating"), review_count=Count("reviews__rating"))
+    songs = approved.annotate(rating_avg=Avg("reviews__rating"), review_count=Count("reviews__rating")).select_related("preview")
     pinned = list(songs.filter(featured=True).order_by("-created_at")[:CHART_SIZE])
     top_rated = list(
         songs.filter(featured=False, review_count__gt=0)
         .order_by("-rating_avg", "-review_count", "title")[:CHART_SIZE - len(pinned)]
     )
     return pinned, top_rated
+
+
+def fill_crate(approved, chart):
+    """The songs to flick through at the top of the home page: the chart, then the newest."""
+    room = CRATE_SIZE - len(chart)
+    newest = approved.exclude(pk__in=[song.pk for song in chart]).select_related("preview").order_by("-created_at", "title")[:room]
+    crate = chart + list(newest)
+    prefetch_related_objects(crate, "submitted_by__profile")
+    return crate
 
 
 def song_detail(request, pk):
@@ -83,12 +103,47 @@ def song_detail(request, pk):
     own_review = (reviews.filter(user=request.user, rating__isnull=False).first()
                   if request.user.is_authenticated else None)
     form = ReviewForm(instance=own_review, language=_language(request))
+    add_reactions([song], request.user)
     return render(request, "music/song_detail.html", {
         "song": song, "reviews": reviews, "form": form, "own_review": own_review, "known_names": known_names,
     })
 
 
+@require_GET
+def song_preview(request, pk):
+    """Where to hear 30 seconds of a published song. Empty strings when Apple doesn't have it."""
+    preview = preview_for(get_object_or_404(Song, pk=pk, status="approved"))
+    response = JsonResponse({
+        "audio": preview.audio_url, "link": preview.apple_url if preview.audio_url else "", "cover": preview.art_url})
+    if preview.checked_at:
+        response["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
+@login_required
+@require_POST
+def react_to_song(request, pk):
+    song = get_object_or_404(Song, pk=pk, status="approved")
+    kind = request.POST.get("kind")
+    if kind not in {reaction[0] for reaction in REACTIONS}:
+        return HttpResponseBadRequest("Unknown reaction.")
+    react(song, request.user, kind)
+    if request.headers.get("Accept") == "application/json":
+        add_reactions([song], request.user)
+        return JsonResponse({"reactions": [
+            {"kind": item["kind"], "count": item["count"], "mine": item["mine"]} for item in song.reaction_row]})
+    return redirect("song_detail", pk=song.pk)
+
+
+def _next_page(request):
+    """Where the visitor was heading before they had to sign up, if it is a page of this site."""
+    url = request.POST.get("next") or request.GET.get("next") or ""
+    safe = url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()}, require_https=request.is_secure())
+    return url if safe else ""
+
+
 def register(request):
+    next_page = _next_page(request)
     if request.method == "POST":
         form = RegistrationForm(request.POST, request.FILES, language=_language(request))
         if form.is_valid():
@@ -96,10 +151,10 @@ def register(request):
             Profile.objects.create(user=user, photo=form.cleaned_data.get("photo"))
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             messages.success(request, _text(request, "أهلًا فيك! صار عندك حساب.", "Welcome to Mazika Skipper! Your account is ready."))
-            return redirect("home")
+            return redirect(next_page or "home")
     else:
         form = RegistrationForm(language=_language(request))
-    return render(request, "registration/register.html", {"form": form})
+    return render(request, "registration/register.html", {"form": form, "next": next_page})
 
 
 @login_required
@@ -128,12 +183,12 @@ def public_profile(request, username):
     # yet is shown with an empty one.
     profile = Profile.objects.filter(user=user).first() or Profile(user=user)
     is_owner = request.user == user
-    songs = Song.objects.filter(submitted_by=user)
+    songs = Song.objects.filter(submitted_by=user).select_related("preview")
     if not is_owner:
         # Visitors see published songs only; the owner also sees their requests
         # that are waiting for review or were turned down.
         songs = songs.filter(status="approved")
-    reviews = Review.objects.filter(user=user, song__status="approved", rating__isnull=False).select_related("song")[:10]
+    reviews = Review.objects.filter(user=user, song__status="approved", rating__isnull=False).select_related("song__preview")[:10]
     social_links = [
         ("Instagram", profile.instagram_url),
         ("TikTok", profile.tiktok_url),

@@ -1,0 +1,5 @@
+<form class="search" action="{% url 'home' %}" method="get" role="search">
+  <input name="q" type="search" value="{{ query }}" placeholder="{% if is_ar %}ابحث عن أغنية أو فنان{% else %}Search songs or artists{% endif %}" aria-label="{% if is_ar %}ابحث عن أغنية أو فنان{% else %}Search songs or artists{% endif %}">
+  {% if selected_genre %}<input type="hidden" name="genre" value="{{ selected_genre }}">{% endif %}
+  <button type="submit" aria-label="{% if is_ar %}ابحث{% else %}Search{% endif %}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+</form>

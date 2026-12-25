@@ -1,0 +1,6 @@
+{# Beside the forms people sign in with: somebody's record, and what they wrote about it. Expects `song`. #}
+{% load music_extras %}{% if song %}<figure class="auth-story">
+  <a href="{% url 'song_detail' song.pk %}" aria-label="{{ song.title }}"><span class="sleeve"><span class="disc"></span><span class="cover">{% include "music/_cover.html" %}</span></span></a>
+  <blockquote><p dir="auto">{{ song.description|truncatewords:32 }}</p></blockquote>
+  <figcaption>{% if song.submitted_by %}<bdi>{{ song.submitted_by|shown_name }}</bdi> {% if is_ar %}عن{% else %}on{% endif %} {% endif %}<bdi>{{ song.title }}</bdi>{% if is_ar %}، {% else %}, {% endif %}<bdi>{{ song.artist }}</bdi></figcaption>
+</figure>{% endif %}

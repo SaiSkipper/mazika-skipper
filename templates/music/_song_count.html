@@ -1,0 +1,1 @@
+{% if is_ar %}{% if n == 1 %}أغنية واحدة{% elif n == 2 %}أغنيتين{% elif n <= 10 %}{{ n }} أغاني{% else %}{{ n }} أغنية{% endif %}{% else %}{{ n }} song{{ n|pluralize }}{% endif %}

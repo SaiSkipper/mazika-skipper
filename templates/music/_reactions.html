@@ -1,0 +1,14 @@
+{# The four reactions to `song`. Works as a plain form; site.js keeps the page in place when it can. #}
+{% if user.is_authenticated %}
+<form class="reactions" method="post" action="{% url 'react_to_song' song.pk %}" data-reactions role="group" aria-label="{% if is_ar %}شو رأيك بالأغنية؟{% else %}What do you think of this song?{% endif %}">{% csrf_token %}
+  {% for item in song.reaction_row %}
+  <button class="reaction is-{{ item.kind }}" type="submit" name="kind" value="{{ item.kind }}" aria-pressed="{{ item.mine|yesno:'true,false' }}" title="{% if is_ar %}{{ item.arabic }}{% else %}{{ item.english }}{% endif %}">{% include "music/_reaction_icon.html" with kind=item.kind %}<span class="reaction-name">{% if is_ar %}{{ item.arabic }}{% else %}{{ item.english }}{% endif %}</span><b data-count>{% if item.count %}{{ item.count }}{% endif %}</b></button>
+  {% endfor %}
+</form>
+{% else %}
+<div class="reactions" role="group" aria-label="{% if is_ar %}آراء المستمعين، سجّل دخولك لتشارك{% else %}Listener reactions, log in to add yours{% endif %}">
+  {% for item in song.reaction_row %}
+  <a class="reaction is-{{ item.kind }}" href="{% url 'login' %}?next={% url 'song_detail' song.pk %}" rel="nofollow" title="{% if is_ar %}{{ item.arabic }}، سجّل دخولك أول{% else %}{{ item.english }}. Log in first{% endif %}">{% include "music/_reaction_icon.html" with kind=item.kind %}<span class="reaction-name">{% if is_ar %}{{ item.arabic }}{% else %}{{ item.english }}{% endif %}</span><b>{% if item.count %}{{ item.count }}{% endif %}</b></a>
+  {% endfor %}
+</div>
+{% endif %}

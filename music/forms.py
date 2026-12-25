@@ -37,7 +37,11 @@ class SongSubmissionForm(forms.ModelForm):
             self.fields["song_url"].label = "Song link (Spotify, YouTube, etc.)"
             self.fields["description"].label = "Why do you love this song?"
             self.fields["genre"].choices = [(value, GENRE_EN.get(value, label)) for value, label in GENRE_CHOICES]
-            self.fields["description"].widget.attrs["placeholder"] = "Share its story, lyrics, or what makes this song special..."
+            for field, hint in {
+                "title": "Song title", "artist": "Artist's name", "year": "Release year",
+                "description": "Share its story, or what makes this song special...",
+            }.items():
+                self.fields[field].widget.attrs["placeholder"] = hint
 
     class Meta:
         model = Song
@@ -69,6 +73,7 @@ class ReviewForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["rating"].required = True  # this form is the rating; comments use CommentForm
         if str(language).startswith("en"):
+            self.fields["comment"].widget.attrs["placeholder"] = "What do you think of it?"
             self.fields["rating"].label = "Your rating"
             self.fields["comment"].label = "Your review"
 
@@ -76,7 +81,7 @@ class ReviewForm(forms.ModelForm):
         model = Review
         fields = ["rating", "comment"]
         widgets = {
-            "rating": forms.Select(choices=[(i, f"{i} / 5") for i in range(5, 0, -1)]),
+            "rating": forms.RadioSelect(choices=[(i, f"{i} / 5") for i in range(1, 6)]),
             "comment": forms.Textarea(attrs={"rows": 3, "placeholder": "شو رأيك بالأغنية؟"}),
         }
 

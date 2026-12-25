@@ -1,1 +1,23 @@
-{% extends 'base.html' %}{% block title %}{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}حساب جديد — مازيكا سكيبر{% else %}Create account — Mazika Skipper{% endif %}{% endblock %}{% block content %}<section class="auth-card"><h1>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}ابدأ من نغمة.{% else %}Start with a song.{% endif %}</h1><p>{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}أنشئ حسابك وشارك رأيك بالأغاني.{% else %}Create an account and review your favorite songs.{% endif %}</p><form method="post" enctype="multipart/form-data">{% csrf_token %}<p>{{ form.username.label_tag }}{{ form.username }}{{ form.username.errors }}</p><p>{{ form.photo.label_tag }}{{ form.photo }}{{ form.photo.errors }}<small class="helptext">{% if is_ar %}اختيارية، وبتقدر تضيفها بعدين.{% else %}Optional. You can add one later.{% endif %}</small></p><p>{{ form.password1.label_tag }}{{ form.password1 }}{{ form.password1.errors }}{{ form.password1.help_text }}</p><p>{{ form.password2.label_tag }}{{ form.password2 }}{{ form.password2.errors }}</p><button class="button button-dark full-button">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}أنشئ حساب{% else %}Create account{% endif %}</button></form><p class="auth-switch">{% if LANGUAGE_CODE|default:'ar'|slice:':2' == 'ar' %}عندك حساب؟ <a href="{% url 'login' %}">سجّل دخولك</a>{% else %}Already a member? <a href="{% url 'login' %}">Log in</a>{% endif %}</p></section>{% endblock %}
+{% extends 'base.html' %}
+{% load music_extras %}
+{% block title %}{% if is_ar %}حساب جديد — مازيكا سكيبر{% else %}Create account — Mazika Skipper{% endif %}{% endblock %}
+{% block tone %}{% story_to_show as song %}{% if song %}{{ song.tone }}{% else %}#321520{% endif %}{% endblock %}
+{% block content %}
+{% story_to_show as song %}
+<section class="auth wrap">
+  {% include "registration/_story.html" %}
+  <div class="auth-form">
+    <h1>{% if is_ar %}حساب جديد{% else %}Create an account{% endif %}</h1>
+    <p>{% if is_ar %}بيكفي اسم وكلمة سر. ما منطلب إيميل.{% else %}A name and a password are enough. We don't ask for your email.{% endif %}</p>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <p>{{ form.username.label_tag }}{{ form.username }}{{ form.username.errors }}</p>
+      <p>{{ form.photo.label_tag }}{{ form.photo }}{{ form.photo.errors }}<small class="helptext">{% if is_ar %}اختيارية، وبتقدر تضيفها بعدين.{% else %}Optional. You can add one later.{% endif %}</small></p>
+      <p>{{ form.password1.label_tag }}{{ form.password1 }}{{ form.password1.errors }}{{ form.password1.help_text }}</p>
+      <p>{{ form.password2.label_tag }}{{ form.password2 }}{{ form.password2.errors }}</p>
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <button class="button button-dark full-button">{% if is_ar %}أنشئ حساب{% else %}Create account{% endif %}</button>
+    </form>
+    <p class="auth-switch">{% if is_ar %}عندك حساب؟{% else %}Already have an account?{% endif %} <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">{% if is_ar %}ادخل{% else %}Log in{% endif %}</a></p>
+  </div>
+</section>
+{% endblock %}

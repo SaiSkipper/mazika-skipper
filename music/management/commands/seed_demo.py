@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from music.models import Profile, Review, ReviewReply, Song
+from music.models import Profile, Review, ReviewReply, Song, SongPreview, SongReaction
 
 DEMO_PASSWORD = "listen-to-the-story"
 
@@ -83,6 +83,12 @@ REPLIES = [
     ("نسم علينا الهوى", "omar", "lina", "جرّب تسمع ترجمتها، رح تحبها أكثر."),
 ]
 
+# Songs the automatic search can't find under their Arabic name.
+APPLE_LINKS = {
+    "لما بدا يتثنى": "https://music.apple.com/jo/album/lamma-bada-yatathanna/1420452162?i=1420452175",
+    "أنت عمري": "https://music.apple.com/jo/song/anta-oumri/1439420809",  # its own record, not a collection
+}
+
 FEATURED = "عالبال"
 # Waits for a moderator, to try the review flow in the admin.
 PENDING = ("Ya Rayah", "Rachid Taha", "روك", "omar")
@@ -122,6 +128,9 @@ class Command(BaseCommand):
                 added += 1
             songs[title] = song
 
+        for title, link in APPLE_LINKS.items():
+            SongPreview.objects.get_or_create(song=songs[title], defaults={"apple_url": link})
+
         title, artist, genre, by = PENDING
         Song.objects.get_or_create(title=title, artist=artist,
                                    defaults={"genre": genre, "submitted_by": users[by]})
@@ -131,6 +140,8 @@ class Command(BaseCommand):
             _, created = Review.objects.get_or_create(song=songs[title], user=users[username], rating__isnull=False,
                                                       defaults={"rating": rating, "comment": comment})
             rated += int(created)
+            SongReaction.objects.get_or_create(song=songs[title], user=users[username],
+                                               defaults={"kind": "like" if rating > 3 else "ok"})
 
         for title, username, text in COMMENTS:
             Review.objects.get_or_create(song=songs[title], user=users[username], rating=None, comment=text)

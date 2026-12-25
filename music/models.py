@@ -6,6 +6,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from .genres import look_of
 from .text import bilingual
 
 
@@ -109,6 +110,26 @@ class Song(models.Model):
     def __str__(self):
         return f"{self.title} — {self.artist}"
 
+    @property
+    def cover(self):
+        """The address of the song's picture: the listener's own, or the record's cover. Empty when there is neither."""
+        if self.cover_image:
+            return self.cover_image.url
+        found = getattr(self, "preview", None)
+        return self.cover_url or (found.art_url if found else "")
+
+    @property
+    def thumb(self):
+        """The same picture at a size for lists. Apple serves its covers at any size asked for."""
+        return self.cover.replace("/1000x1000bb", "/600x600bb") if "mzstatic.com" in self.cover else self.cover
+
+    @property
+    def tone(self):
+        """The colour of the page while this song is on it."""
+        own_picture = self.cover_image or self.cover_url
+        found = getattr(self, "preview", None)
+        return found.tone if found and found.tone and not own_picture else look_of(self.genre).room
+
     def approve(self, reviewer):
         self.status = "approved"
         self.reviewed_by = reviewer
@@ -125,6 +146,58 @@ class Song(models.Model):
     def average_rating(self):
         result = self.reviews.aggregate(value=models.Avg("rating"))["value"]
         return round(result, 1) if result else None
+
+
+class SongPreview(models.Model):
+    """What Apple publishes about a song: 30 seconds of it, and its record's cover. Filled in by previews.py."""
+
+    song = models.OneToOneField(Song, on_delete=models.CASCADE, related_name="preview", verbose_name="الأغنية")
+    apple_url = models.URLField(
+        bilingual("رابط الأغنية على Apple Music", "Apple Music link"), max_length=500, blank=True,
+        help_text=bilingual("بينلقى لحاله. إذا المقطع غلط أو مش موجود، حط رابط الأغنية الصحيح هون.",
+                            "Found automatically. If the preview is wrong or missing, paste the right song's link here."),
+    )
+    audio_url = models.URLField(bilingual("المقطع", "Preview audio"), max_length=500, blank=True, editable=False)
+    art_url = models.URLField(bilingual("صورة الغلاف", "Cover art"), max_length=500, blank=True, editable=False)
+    tone = models.CharField(max_length=7, blank=True, editable=False)  # a dark colour taken from the cover, for the page behind it
+    names = models.CharField(max_length=250, blank=True, editable=False)  # the title and artist it was found with
+    checked_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = bilingual("مقطع صوتي", "audio preview")
+        verbose_name_plural = bilingual("المقاطع الصوتية", "audio previews")
+
+    def __str__(self):
+        return self.song.title
+
+
+# From best to worst: the stored value, then its Arabic and English names.
+REACTIONS = [
+    ("like", "لايك", "Like"),
+    ("ok", "ماشي حالها", "It's ok"),
+    ("meh", "مِه", "Meh"),
+    ("dislike", "دسلايك", "Dislike"),
+]
+
+
+class SongReaction(models.Model):
+    """How a listener feels about a song in one tap. Apart from the star rating, and not part of its average."""
+
+    song = models.ForeignKey(Song, on_delete=models.CASCADE, related_name="reactions", verbose_name=bilingual("الأغنية", "Song"))
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="song_reactions",
+                             verbose_name=bilingual("المستمع", "Listener"))
+    kind = models.CharField(bilingual("التفاعل", "Reaction"), max_length=8,
+                            choices=[(kind, bilingual(arabic, english)) for kind, arabic, english in REACTIONS])
+    created_at = models.DateTimeField(bilingual("الوقت", "Added at"), auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["song", "user"], name="one_reaction_per_user_song")]
+        verbose_name = bilingual("تفاعل", "reaction")
+        verbose_name_plural = bilingual("التفاعلات", "reactions")
+
+    def __str__(self):
+        return f"{self.user} — {self.song}: {self.kind}"
 
 
 class Review(models.Model):
